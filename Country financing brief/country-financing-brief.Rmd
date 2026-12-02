@@ -2000,6 +2000,43 @@ SENT <- if (ISO %in% names(SENT_ALIAS)) unname(SENT_ALIAS[ISO]) else SHORT
 if (!ISO %in% names(SENT_ALIAS)) SENT <- trimws(sub("\\s*\\(.*\\)\\s*$", "", NAME))
 SENT <- ifelse(grepl(WITH_THE, SENT), paste("the", SENT), SENT)
 SENT_CAP <- paste0(toupper(substr(SENT, 1, 1)), substring(SENT, 2))
+
+# The fiscal slides (7, 10 and the annex copy of 10, 40) name countries a little differently
+# from the overview: their own short names for a few countries first, then the list above, then
+# the name without its bracket, and the ISO code where that is longer than 18 characters on a
+# chart (the sentences never use the code).
+FX_ALIAS <- c(
+  PSE = "West Bank and Gaza", CAF = "Central African Rep.", COD = "DR Congo", COG = "Congo, Rep.",
+  VCT = "St Vincent", KNA = "St Kitts and Nevis", LCA = "St Lucia", STP = "Sao Tome",
+  FSM = "Micronesia"
+)
+plain_name <- function(x) trimws(sub("\\s*\\(.*\\)\\s*$", "", x))
+# a country's name on a chart of the fiscal slides
+fx_name <- function(iso) {
+  full <- countries$name[match(iso, countries$iso3)]
+  chosen <- ifelse(iso %in% names(FX_ALIAS), FX_ALIAS[iso], ifelse(iso %in% names(SENT_ALIAS), SENT_ALIAS[iso], plain_name(full)))
+  ifelse(nchar(chosen) <= 18, chosen, iso)
+}
+# a country's name in a running sentence of the fiscal slides, with "the" where English uses it
+fx_sent <- function(iso) {
+  full <- countries$name[match(iso, countries$iso3)]
+  chosen <- ifelse(
+    iso %in% names(SENT_ALIAS), SENT_ALIAS[iso],
+    plain_name(ifelse(iso %in% names(FX_ALIAS), FX_ALIAS[iso], full))
+  )
+  ifelse(grepl(WITH_THE, chosen), paste("the", chosen), chosen)
+}
+# whether an answer with <b> parts is estimated to fit two lines of the lead: the deck's width
+# estimate of the helper chunk above (lead_width), as one test
+lead_fits_two <- function(html) lead_width(html) <= LEAD_LIMIT
+# the first value, or the second when the first is NULL (rlang's operator, kept here in one line)
+`%||%` <- function(a, b) if (is.null(a)) b else a
+
+# "10th", "22nd": the deck's ordinal (11th, 12th and 13th take "th")
+ordinal <- function(n) {
+  last <- ifelse(n %% 100 >= 20, n %% 10, n %% 100)
+  paste0(n, ifelse(last %in% 1:3, c("st", "nd", "rd")[pmax(last, 1)], "th"))
+}
 ```
 
 ## 4. How does the country compare with its peers?
@@ -2801,6 +2838,233 @@ if (Q09$ready && !is.null(FALLBACK_NOTE)) {
 slide_values[[SLOT[["q09"]]]] <- values
 knitr::kable(tibble::enframe(slide_values[[SLOT[["q09"]]]], name = "What the slide prints", value = "Value"))
 if (!is.null(SLIDE3$main$plot)) print(SLIDE3$main$plot)
+```
+
+## 7. Is revenue low, and does spending exceed it?
+
+*Is government revenue low against the `r ADJ` median, and does government spending exceed revenue by more than at the typical peer?*
+
+The slide separates two fiscal questions that the decomposition on slide 6 multiplies together. On the left, every country's general government revenue as a share of GDP is set against government spending as a share of revenue, in the year of the decomposition, with the dashed lines at the `r ADJ` medians. Revenue is government spending from WHO plus net lending from the IMF, and a country drops out when the IMF's own revenue differs from that sum by more than five points of GDP. A position to the upper left means lower revenue and spending further above the median. On the right, health's share of government spending is ranked for the country, up to five named peers and the income-group and regional medians. The named peers are the most populous members of the income group in the country's World Bank region, topped up from the largest members elsewhere when the region has fewer than four.
+
+```{r slide-07-revenue-and-spending}
+f01_ready <- isTRUE(ID$ready)
+F01_PEERS <- 5 # named peers on the slide
+f01_year <- if (f01_ready) ID$year else NA
+
+# the revenue split of every country in the year: revenue (government spending plus IMF net
+# lending), spending as a share of revenue, dropped where the IMF's own revenue differs from
+# the sum by more than 5 points of GDP
+f01_points <- NULL
+if (f01_ready) {
+  f01_points <- fin_wide |>
+    filter(year == f01_year) |>
+    select(iso3, gge_gdp, pop, gghed_gge) |>
+    inner_join(filter(imf_fiscal, year == f01_year), by = "iso3") |>
+    filter(is.finite(gge_gdp), is.finite(net_lending), gge_gdp + net_lending > 0) |>
+    mutate(rev_total = gge_gdp + net_lending) |>
+    filter(!(is.finite(revenue) & abs(rev_total - revenue) > 5)) |>
+    transmute(iso3, x = rev_total, y = gge_gdp / rev_total * 100, member = iso3 %in% INC_MEMBERS)
+}
+f01_own <- if (f01_ready) f01_points[f01_points$iso3 == ISO, ] else NULL
+f01_share_of <- function(iso) {
+  v <- fin_wide$gghed_gge[fin_wide$iso3 == iso & fin_wide$year == f01_year]
+  if (length(v) == 1 && is.finite(v)) v else NA_real_
+}
+
+# medians of the income group on both axes, by the publication rule
+f01_med <- list(x = NA_real_, y = NA_real_, n = 0, N = length(INC_MEMBERS))
+if (f01_ready) {
+  members_pts <- filter(f01_points, member)
+  rule_ok <- nrow(members_pts) >= 8 && nrow(members_pts) / length(INC_MEMBERS) >= 0.7
+  f01_med <- list(
+    x = if (rule_ok) median(members_pts$x) else NA_real_,
+    y = if (rule_ok) median(members_pts$y) else NA_real_,
+    n = nrow(members_pts), N = length(INC_MEMBERS)
+  )
+}
+
+# the named peers: members of the income group (not the country) with a point or a health
+# share, the most populous of the country's World Bank region first, then the most populous
+# elsewhere when the region gives fewer than four
+f01_named <- character(0)
+if (f01_ready) {
+  population <- function(iso) {
+    v <- fin_wide$pop[fin_wide$iso3 == iso & fin_wide$year == f01_year]
+    if (length(v) == 1 && is.finite(v)) v else 0
+  }
+  candidates <- INC_MEMBERS[INC_MEMBERS != ISO]
+  candidates <- candidates[candidates %in% f01_points$iso3 | vapply(candidates, function(m) is.finite(f01_share_of(m)), TRUE)]
+  by_population <- function(isos) isos[order(-vapply(isos, population, 0), seq_along(isos))]
+  in_region <- by_population(candidates[candidates %in% REG_MEMBERS])
+  f01_named <- head(in_region, F01_PEERS)
+  if (length(f01_named) < 4) {
+    elsewhere <- by_population(candidates[!candidates %in% REG_MEMBERS])
+    f01_named <- head(c(f01_named, elsewhere), max(4, length(f01_named)))
+  }
+}
+
+# health's share of government spending: the country, the group medians and the rank
+f01_share <- if (f01_ready) f01_share_of(ISO) else NA_real_
+f01_share_med <- if (f01_ready) inc_medians$gghed_gge[match(f01_year, inc_medians$year)] else NA_real_
+f01_share_reg <- NA_real_
+if (f01_ready) {
+  reg_row <- filter(gstats, grouping == "wb_region", key == REG, code == "gghed_gge", year == f01_year)
+  if (nrow(reg_row) == 1 && !reg_row$suppressed && is.finite(reg_row$median)) f01_share_reg <- reg_row$median
+}
+f01_member_shares <- if (f01_ready) vapply(INC_MEMBERS, f01_share_of, 0) else numeric(0)
+f01_member_shares <- f01_member_shares[is.finite(f01_member_shares)]
+f01_rank <- if (is.finite(f01_share)) {
+  list(pos = sum(f01_member_shares > f01_share) + 1, n = length(f01_member_shares))
+}
+
+# where the country stands: lower or higher revenue, and spending against the median. Within 5%
+# of the revenue median, or 3 points of the spending median, the country counts as close.
+f01_where <- NULL
+if (nrow(f01_own %||% data.frame()) == 1 && is.finite(f01_med$x) && is.finite(f01_med$y)) {
+  near_revenue <- abs(f01_own$x - f01_med$x) <= 0.05 * f01_med$x
+  near_spending <- abs(f01_own$y - f01_med$y) <= 3
+  revenue_words <- if (near_revenue) {
+    "revenue close to the median"
+  } else if (f01_own$x < f01_med$x) {
+    "lower revenue"
+  } else {
+    "higher revenue"
+  }
+  spending_words <- if (near_spending) {
+    "spending about as far above the median as the typical peer's"
+  } else if (f01_own$y > f01_med$y) {
+    "spending further above the median than the typical peer's"
+  } else {
+    "spending held closer to the median"
+  }
+  f01_where <- paste0(revenue_words, ", with ", spending_words)
+}
+
+# the lead: the longest of two wordings that fits two lines
+f01_pct <- function(x) num(x, 1, suffix = "%")
+if (!f01_ready) {
+  f01_lead <- "Revenue, government spending and health's share of government spending have no common year, so this comparison is unavailable."
+} else if (nrow(f01_own) == 0) {
+  f01_lead <- paste0(
+    "No revenue split is available for ", fx_sent(ISO), "; health took ", f01_pct(f01_share),
+    " of government spending in ", f01_year,
+    if (is.finite(f01_share_med)) paste0(", against ", AN_ADJ, " ", ADJ, " median of ", f01_pct(f01_share_med)) else "",
+    "."
+  )
+} else if (is.null(f01_where)) {
+  f01_lead <- paste0(
+    "Revenue was ", f01_pct(f01_own$x), " of GDP in ", f01_year, " and government spending ",
+    num(f01_own$y, 0), "% of revenue; the ", ADJ, " medians are not published for ", f01_year, "."
+  )
+} else {
+  wordings <- c(
+    paste0(
+      "Revenue was <b>", f01_pct(f01_own$x), "</b> of GDP in ", f01_year, " against ", AN_ADJ, " ", ADJ,
+      " median of ", f01_pct(f01_med$x), ", and government spending was <b>", num(f01_own$y, 0),
+      "%</b> of revenue against ", num(f01_med$y, 0), "%: ", f01_where, "."
+    ),
+    paste0(
+      "Revenue was <b>", f01_pct(f01_own$x), "</b> of GDP in ", f01_year, " (median ", f01_pct(f01_med$x),
+      ") and government spending <b>", num(f01_own$y, 0), "%</b> of revenue (median ",
+      num(f01_med$y, 0), "%): ", f01_where, "."
+    )
+  )
+  f01_lead <- Find(lead_fits_two, wordings) %||% wordings[2]
+}
+f01_lead <- gsub("<[^>]+>", "", f01_lead)
+
+# the ranking on the right: the country, the named peers and the two medians, highest first
+f01_rows <- tibble(label = character(), value = numeric(), kind = character())
+if (f01_ready) {
+  f01_rows <- bind_rows(
+    if (is.finite(f01_share)) tibble(label = fx_name(ISO), value = f01_share, kind = "Country"),
+    tibble(label = fx_name(f01_named), value = vapply(f01_named, f01_share_of, 0), kind = "Peer") |>
+      filter(is.finite(value)),
+    if (is.finite(f01_share_med)) tibble(label = "Income-group median", value = f01_share_med, kind = "Median"),
+    if (is.finite(f01_share_reg)) tibble(label = "Region median", value = f01_share_reg, kind = "Median")
+  ) |>
+    arrange(desc(value))
+}
+
+out <- c()
+if (!f01_ready) {
+  out["Message"] <- "Not available: the global data do not publish revenue, government spending and health's share of government spending for this country in one year."
+} else {
+  out["Lead"] <- f01_lead
+  out["Left heading"] <- paste0("Revenue and spending against revenue, ", f01_year)
+  out["Left axis"] <- paste0("Revenue, % of GDP, ", f01_year)
+  out["Left note"] <- paste0(
+    "Each dot is a country. Dashed lines: ", ADJ, " medians",
+    if (is.finite(f01_med$x)) {
+      paste0(" (", f01_med$n, " of ", f01_med$N, " countries); upper left: lower revenue, spending further above median")
+    } else {
+      ""
+    },
+    ". Revenue = government spending (WHO) plus net lending (IMF).",
+    if (nrow(f01_own) == 0) paste0(" Revenue cannot be split from spending for ", fx_sent(ISO), ".") else ""
+  )
+  out["Right heading"] <- paste0("Health, % of government spending, ", f01_year)
+  for (i in seq_len(nrow(f01_rows))) {
+    out[paste("Bar:", f01_rows$label[i])] <- f01_pct(f01_rows$value[i])
+  }
+  rank_text <- if (!is.null(f01_rank)) {
+    paste0(
+      paste0(toupper(substr(fx_sent(ISO), 1, 1)), substring(fx_sent(ISO), 2)), " ranks ",
+      ordinal(f01_rank$pos), " of ", f01_rank$n, " ", ADJ, " countries."
+    )
+  } else {
+    ""
+  }
+  out["Right note"] <- paste0(rank_text, " Region: ", REG, ".")
+}
+slide_values[[SLOT[["f01"]]]] <- out
+knitr::kable(tibble::enframe(slide_values[[SLOT[["f01"]]]], name = "What the slide prints", value = "Value"))
+
+# The figures: revenue against spending as a share of revenue for every country, with the
+# income-group medians dashed, and the ranking of health's share of government spending
+if (f01_ready && nrow(f01_points) > 0) {
+  named_points <- filter(f01_points, iso3 %in% f01_named)
+  keep <- bind_rows(f01_own, named_points)
+  x_top <- max(sort(f01_points$x)[floor((nrow(f01_points) - 1) * 0.96 + 0.5) + 1], keep$x, f01_med$x, 0, na.rm = TRUE) * 1.04
+  y_sorted <- sort(f01_points$y)
+  y_low <- min(y_sorted[floor((nrow(f01_points) - 1) * 0.03 + 0.5) + 1], keep$y, f01_med$y, na.rm = TRUE) - 4
+  y_high <- max(y_sorted[floor((nrow(f01_points) - 1) * 0.97 + 0.5) + 1], keep$y, f01_med$y, 0, na.rm = TRUE) + 4
+  labelled <- bind_rows(
+    mutate(f01_own, label = fx_name(ISO), face = "bold"),
+    mutate(named_points, label = fx_name(iso3), face = "plain")
+  )
+  p <- ggplot(filter(f01_points, !iso3 %in% c(ISO, f01_named)), aes(x, y)) +
+    geom_point(colour = WB[["faint"]], size = 1.8) +
+    geom_point(data = named_points, colour = WB[["mid"]], size = 3) +
+    geom_point(data = f01_own, colour = WB[["teal"]], size = 4.5) +
+    geom_text_repel(
+      data = labelled, aes(label = label, fontface = face), family = "Open Sans", size = 3.3,
+      colour = WB[["dark"]], box.padding = 0.6, min.segment.length = 0, max.overlaps = Inf, seed = 1
+    ) +
+    coord_cartesian(xlim = c(0, x_top), ylim = c(y_low, y_high)) +
+    labs(
+      title = paste0("Revenue and spending against revenue, ", f01_year),
+      subtitle = paste0("Dashed lines: ", ADJ, " medians"),
+      x = paste0("Revenue, % of GDP, ", f01_year), y = "Spending, % of revenue"
+    ) +
+    theme_deck()
+  if (is.finite(f01_med$x)) p <- p + geom_vline(xintercept = f01_med$x, linetype = "dashed", colour = WB[["muted"]])
+  if (is.finite(f01_med$y)) p <- p + geom_hline(yintercept = f01_med$y, linetype = "dashed", colour = WB[["muted"]])
+  print(p)
+}
+if (nrow(f01_rows) > 0) {
+  f01_rows$label <- factor(f01_rows$label, levels = rev(f01_rows$label))
+  ggplot(f01_rows, aes(value, label, fill = kind)) +
+    geom_col(width = 0.65) +
+    geom_text(aes(label = f01_pct(value)), hjust = -0.15, size = 3.5, colour = WB[["ink"]]) +
+    scale_fill_manual(values = c(Country = WB[["teal"]], Peer = WB[["mid"]], Median = WB[["grey"]])) +
+    scale_x_continuous(expand = expansion(mult = c(0, 0.15))) +
+    labs(
+      title = paste0("Health, % of government spending, ", f01_year),
+      x = "% of government spending", y = NULL
+    ) +
+    theme_deck()
+}
 ```
 
 ## 8. What has driven changes in public health expenditure?
