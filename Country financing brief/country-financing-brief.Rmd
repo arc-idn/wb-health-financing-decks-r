@@ -1935,6 +1935,31 @@ if (FUND$ready) {
   FUND$health_ready <- any(is.finite(FUND$last$averted))
   FUND$value_ready <- any(is.finite(FUND$last$full))
 }
+
+# The income elasticity of the base year, its comparator across the income group, and current
+# health spending per person to 2030 on the passive GDP path; the slide of the elasticity and the
+# slide of the external financing share both read this result.
+F03 <- list(ready = FALSE)
+if (PROJ$ready) {
+  b_year <- PROJ$base$year
+  el <- elasticity(ISO, b_year)
+  F03$el <- el
+  F03$year <- b_year
+  members_slope <- vapply(INC_MEMBERS, function(m) {
+    e <- elasticity(m, b_year)
+    if (e$ready) e$b else NA_real_
+  }, 0)
+  F03$peer <- peer_quantile(members_slope, 0.5)
+  if (el$ready) {
+    F03$ready <- TRUE
+    che0 <- own_fin$che_pc_usd[match(b_year, own_fin$year)]
+    yearly <- filter(PROJ$yearly, year <= LAST_YEAR, is.finite(g))
+    F03$path <- NULL
+    if (is.finite(che0) && nrow(yearly) > 0 && max(yearly$year) == LAST_YEAR) {
+      F03$path <- transmute(yearly, year, che = che0 * g^el$b, gdp = gdp_pc)
+    }
+  }
+}
 ```
 
 ## Comparing expenditure and outcome trajectories
@@ -3937,75 +3962,12 @@ F06_SERIES <- c(
 )
 F06_COLOURS <- c(gov = WB[["dark"]], ext = "#7ab800", oop = WB[["rust"]], oth = WB[["faint"]])
 
-# 1. The passive path of government health spending per person, every year from the base year:
-#    GDP per person grows as the IMF projects (else at the past rate, else not at all), the
-#    government budget's share of GDP follows the IMF, and health keeps its base-year share of
-#    the budget. The ratio g is GDP per person relative to the base year.
-f06_base <- if (isTRUE(ID$ready) && is.finite(ID$ghe_pc)) ID$year else NA
-f06_yearly <- NULL
-if (is.finite(f06_base)) {
-  start <- if (f06_base >= 2019) 2026 else f06_base
-  horizon_years <- c(if (start > f06_base) start, start + c(1, 3, 5))
-  weo_c <- filter(imf_weo, iso3 == ISO)
-  weo_at <- function(column, year) weo_c[[column]][match(year, weo_c$year)]
-  full_series <- function(column) {
-    values <- weo_at(column, c(f06_base, horizon_years))
-    nrow(weo_c) > 0 && all(is.finite(values) & values > 0)
-  }
-  past_growth <- if (is.null(TR$dec)) NA_real_ else TR$dec[["income"]]
-  growth_source <- if (full_series("gdp_pc_real")) {
-    "weo"
-  } else if (is.finite(past_growth)) {
-    "past"
-  } else {
-    "none"
-  }
-  budget_source <- if (full_series("expenditure")) "weo" else "held"
-  f06_yearly <- tibble(year = f06_base:(start + 5)) |>
-    rowwise() |>
-    mutate(
-      g = switch(growth_source,
-        weo = weo_at("gdp_pc_real", year) / weo_at("gdp_pc_real", f06_base),
-        past = exp(past_growth / 100 * (year - f06_base)),
-        none = 1
-      ),
-      e = if (budget_source == "weo") {
-        ID$gge_gdp * weo_at("expenditure", year) / weo_at("expenditure", f06_base)
-      } else {
-        ID$gge_gdp
-      },
-      weo_ok = (growth_source != "weo" || is.finite(weo_at("gdp_pc_real", year))) &&
-        (budget_source != "weo" || is.finite(weo_at("expenditure", year))),
-      ok = is.finite(g) && is.finite(e) && g > 0 && e > 0 && weo_ok,
-      ghe = if (ok) ID$ghe_pc * g * (e / ID$gge_gdp) else NA_real_,
-      g = if (ok) g else NA_real_
-    ) |>
-    ungroup()
-}
-
-# 2. The income elasticity of current health spending per person: the slope of a least-squares
-#    line of log spending on log GDP per person, both in constant 2023 US$, over the country's
-#    years from 2000 to the base year (at least 8). Spending then follows the GDP ratio g.
-f06_el <- list(ready = FALSE)
-if (is.finite(f06_base)) {
-  el_points <- own_fin |>
-    filter(
-      year >= 2000, year <= f06_base, is.finite(che_usd2023_pc), is.finite(che_gdp),
-      che_usd2023_pc > 0, che_gdp > 0
-    ) |>
-    transmute(year, che = che_usd2023_pc, gdp = che_usd2023_pc * 100 / che_gdp)
-  if (nrow(el_points) >= 8 && var(log(el_points$gdp)) > 0) {
-    f06_el <- list(ready = TRUE, b = unname(coef(lm(log(che) ~ log(gdp), data = el_points))[2]))
-  }
-}
-f06_che_path <- NULL
-if (isTRUE(f06_el$ready)) {
-  che_base <- own_fin$che_pc_usd[match(f06_base, own_fin$year)]
-  usable <- filter(f06_yearly, year <= F06_END, is.finite(g))
-  if (is.finite(che_base) && nrow(usable) > 0 && max(usable$year) == F06_END) {
-    f06_che_path <- tibble(year = usable$year, che = che_base * usable$g^f06_el$b)
-  }
-}
+# 1 and 2. The passive path of government health spending per person (PROJ$yearly) and current
+#    health spending per person to 2030 on the income elasticity (F03$path) are the results of
+#    the fiscal space projection and of the elasticity slide; we read them here.
+f06_base <- if (PROJ$ready) PROJ$base$year else NA
+f06_yearly <- if (PROJ$ready) PROJ$yearly else NULL
+f06_che_path <- if (PROJ$ready) F03$path else NULL
 
 # 3. The composition: shares in the base year, external financing falling linearly, the private
 #    remainder split as in the base year, and the shares of each year
@@ -4122,7 +4084,7 @@ for (version in versions) {
   }
   a <- f06$rows[1, ]
   z <- f06$rows[nrow(f06$rows), ]
-  pc1 <- function(x) num(x, 1, suffix = "%")
+  pc1 <- function(x) pct_txt(x)
   wordings <- c(
     paste0(
       "With external financing 20% lower by ", z$year,
@@ -5985,28 +5947,6 @@ nice_ticks <- function(lo, hi, count = 5) {
   step <- c(1, 2, 2.5, 5, 10) * magnitude
   step <- step[span / step <= count][1]
   seq(ceiling(lo / step) * step, hi + step * 1e-9, by = step)
-}
-
-F03 <- list(ready = FALSE)
-if (PROJ$ready) {
-  b_year <- PROJ$base$year
-  el <- elasticity(ISO, b_year)
-  F03$el <- el
-  F03$year <- b_year
-  members_slope <- vapply(INC_MEMBERS, function(m) {
-    e <- elasticity(m, b_year)
-    if (e$ready) e$b else NA_real_
-  }, 0)
-  F03$peer <- peer_quantile(members_slope, 0.5)
-  if (el$ready) {
-    F03$ready <- TRUE
-    che0 <- own_fin$che_pc_usd[match(b_year, own_fin$year)]
-    yearly <- filter(PROJ$yearly, year <= LAST_YEAR, is.finite(g))
-    F03$path <- NULL
-    if (is.finite(che0) && nrow(yearly) > 0 && max(yearly$year) == LAST_YEAR) {
-      F03$path <- transmute(yearly, year, che = che0 * g^el$b, gdp = gdp_pc)
-    }
-  }
 }
 
 F03_VALUES <- function(lcu, tag = NULL) {
