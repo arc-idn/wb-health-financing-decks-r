@@ -3391,11 +3391,13 @@ if (!is.null(PAYERS) && nrow(PAYERS) > 0) {
 }
 ```
 
-## 11. Are resources aligned with population health needs?
+## Spending by health care function
 
-`r if (isTRUE(PREV$ready)) paste0("The lines show the share of ", if (PREV$tier == "all") "current health spending from all sources" else "government health spending", " that went to preventive and to curative care each year, from ", c(gov = "WHO health accounts, financed by government", cofog = "IMF government spending by function", all = "WHO health accounts, all sources")[[PREV$tier]], ".") else "WHO health accounts and IMF statistics publish no split of government health spending by function for this country, so the slide shows need against the income-group median instead."` The allocation between preventive and curative services provides an indication of spending priorities, while comparison with eleven burden and coverage indicators highlights areas of elevated need relative to the `r ADJ` group median. Preventive expenditure in 2020-2022 may include COVID-19 testing and vaccination, affecting trend interpretation. Identical expenditure shares across consecutive years may reflect the application of a common distribution to multiple reporting periods. The available global data do not establish how spending is distributed across subnational areas or socioeconomic groups.
+Does funding reach the services and populations with the greatest need? `r if (isTRUE(PREV$ready)) paste0("The slide draws the share of ", if (PREV$tier == "all") "current health spending from all sources" else "government health spending", " that went to each health care function in each year with data, from ", c(gov = "WHO health accounts, financed by government", cofog = "IMF government spending by function", all = "WHO health accounts, all sources")[[PREV$tier]], ".") else "WHO health accounts and IMF statistics publish no split of government health spending by function for this country, so the slide shows need against the income-group median instead."` Years without data are skipped, not drawn as gaps. The allocation between preventive and curative services provides an indication of spending priorities, while comparison with eleven burden and coverage indicators highlights areas of elevated need relative to the `r ADJ` group median. Preventive expenditure in 2020-2022 may include COVID-19 testing and vaccination, affecting trend interpretation. Identical expenditure shares across consecutive years may reflect the application of a common distribution to multiple reporting periods. The available global data do not establish how spending is distributed across subnational areas or socioeconomic groups.
 
-```{r slide-11-funding-and-need}
+The area chart needs the shares of every function, which `data/ghed_functions.rds` holds (WHO health accounts, SHA 2011). We group the functions as the deck does: curative care (HC.1), preventive care (HC.6), medical goods (HC.5), governance and administration (HC.7), long-term care (HC.3), rehabilitative and ancillary services (HC.2 and HC.4) and the rest (HC.9). A function that is not reported counts as zero; where the reported functions add to less than 100%, the remainder joins "Other or not allocated", and where they add to more, we scale them back to 100%.
+
+```{r slide-q07-functions}
 NEED_LABEL <- c(
   u5 = "Under-five deaths per 1,000 births",
   maternal = "Maternal deaths per 100,000 births",
@@ -3409,6 +3411,8 @@ NEED_LABEL <- c(
   art = "People with HIV not on treatment, %",
   tb_success = "TB cases not treated successfully, %"
 )
+# one decimal for a share of spending, with a % sign
+pct1 <- function(x) num(x, 1, suffix = "%")
 
 # the measure of need furthest above its median
 top_need <- if (nrow(NEED) > 0) NEED[which.max(NEED$ratio), ] else NULL
@@ -3424,19 +3428,86 @@ if (!is.null(top_need) && top_need$ratio > 1.1) {
   )
 }
 
+# The functions the area chart draws, bottom to top, and the HC codes each one adds up
+FN_GROUPS <- tibble(
+  key = c("cur", "prev", "goods", "admin", "ltc", "rehab", "oth"),
+  label = c(
+    "Curative care", "Preventive care", "Medical goods", "Governance and administration",
+    "Long-term care", "Rehabilitative and ancillary services", "Other or not allocated"
+  ),
+  codes = list("hc1", "hc6", "hc5", "hc7", "hc3", c("hc2", "hc4"), "hc9")
+)
+fn_raw <- readRDS("data/ghed_functions.rds") # WHO GHED: shares of the health care functions
+
+# The shares of the functions of one row, adding to 100: missing functions count as zero, the
+# remainder of 100 joins "other", and a sum above 100 is scaled back. A row without curative
+# or preventive care is dropped.
+function_shares <- function(row) {
+  if (!is.finite(row$hc1) || !is.finite(row$hc6)) {
+    return(NULL)
+  }
+  v <- vapply(FN_GROUPS$codes, function(codes) sum(unlist(row[codes]), na.rm = TRUE), 0)
+  names(v) <- FN_GROUPS$key
+  if (sum(v) > 100) {
+    v <- v * 100 / sum(v)
+  } else {
+    v[["oth"]] <- v[["oth"]] + 100 - sum(v)
+  }
+  v
+}
+FN_PTS <- NULL
+if (PREV$ready && PREV$tier %in% c("gov", "all")) {
+  fn_own <- fn_raw |>
+    filter(iso3 == ISO, source == PREV$tier, year <= MAX_YEAR) |>
+    arrange(year)
+  fn_list <- lapply(seq_len(nrow(fn_own)), function(r) function_shares(fn_own[r, ]))
+  keep <- !vapply(fn_list, is.null, TRUE)
+  if (any(keep)) {
+    FN_PTS <- bind_cols(
+      tibble(year = fn_own$year[keep]),
+      as_tibble(do.call(rbind, fn_list[keep]))
+    )
+  }
+}
+AREA <- !is.null(FN_PTS) && nrow(FN_PTS) >= 2 # the deck draws the area chart from two years
+TIER_WORDS <- list(
+  gov = c("Preventive care", "Curative care", "government health spending"),
+  cofog = c(
+    "Public health services", "Hospital and outpatient services",
+    "government health spending (IMF, general government)"
+  ),
+  all = c("Preventive care", "Curative care", "current health spending from all sources")
+)
+# what the note under the chart calls the base of the shares
+OF_SHORT <- c(
+  gov = "government health spending", cofog = "government health spending",
+  all = "current health spending"
+)
+TIER_NOTE <- c(
+  gov = "WHO health accounts, financed by government",
+  cofog = "IMF government finance statistics by function, general government",
+  all = "WHO health accounts, all sources: the government's own split is not published"
+)
+
 out <- c()
 if (!PREV$ready && nrow(NEED) == 0) {
-  out["Message"] <- paste0(
-    "How ", poss(SHORT), " government health spending divides between prevention and",
+  out["Lead"] <- paste0(
+    "How ", poss(CNAME), " government health spending divides between prevention and",
     " treatment is not published up to ", MAX_YEAR, "."
   )
+  out["Message"] <- "Not available: no need measure can be compared with the income-group median either."
 } else if (!PREV$ready) {
   # No split of spending by function: the slide shows need against the median instead, up to
   # eight measures
   if (top_need$ratio > 1.1) {
-    out["Lead"] <- need_sentence
+    out["Lead"] <- paste0(
+      need_sentence, " Government spending by prevention and treatment is not published."
+    )
   } else {
-    out["Lead"] <- paste0("No need measure is more than 10% above the ", ADJ, " median.")
+    out["Lead"] <- paste0(
+      "No need measure is more than 10% above the ", ADJ, " median. How government spending ",
+      "divides between prevention and treatment is not published."
+    )
   }
   # a year is printed only where it differs from the most common year (the latest of ties)
   year_counts <- table(NEED$year)
@@ -3450,18 +3521,15 @@ if (!PREV$ready && nrow(NEED) == 0) {
     out[NEED_LABEL[[need$id]]] <- paste0(num(need$value, value_digits), year_note)
     out[paste0(NEED_LABEL[[need$id]], ", median")] <- num(need$median, median_digits)
   }
+  out["Figure note"] <- paste0(
+    "Each measure is divided by the ", ADJ, " median; coverage is the share not reached (gaps ",
+    "under 5 points count as 5). Values use each measure's own unit."
+  )
+  out["Side sentence"] <- "How spending is shared across regions, population groups and programmes is not in global data."
 } else {
   prev_points <- PREV$pts
   last <- prev_points[nrow(prev_points), ]
-  tier_words <- list(
-    gov = c("Preventive care", "Curative care", "government health spending"),
-    cofog = c(
-      "Public health services",
-      "Hospital and outpatient services",
-      "government health spending (IMF, general government)"
-    ),
-    all = c("Preventive care", "Curative care", "current health spending from all sources")
-  )[[PREV$tier]]
+  tier_words <- TIER_WORDS[[PREV$tier]]
   # the earlier point of comparison: the first year at least three years before the latest,
   # else the first year
   if (any(prev_points$year <= last$year - 3)) {
@@ -3473,48 +3541,137 @@ if (!PREV$ready && nrow(NEED) == 0) {
   }
   curative_part <- ""
   if (is.finite(last$cur)) {
-    curative_part <- paste0("; ", tolower(tier_words[2]), " took ", num(last$cur, 1), "%")
+    curative_part <- paste0("; ", tolower(tier_words[2]), " took ", pct1(last$cur))
   }
   change <- ""
   if (!is.null(earlier) && abs(last$prev - earlier$prev) < 0.5) {
-    change <- paste0(", about the same as the ", num(earlier$prev, 1), "% of ", earlier$year)
+    change <- paste0(", about the same as the ", pct1(earlier$prev), " of ", earlier$year)
   } else if (!is.null(earlier)) {
     direction <- if (last$prev > earlier$prev) "up" else "down"
-    change <- paste0(", ", direction, " from ", num(earlier$prev, 1), "% in ", earlier$year)
+    change <- paste0(", ", direction, " from ", pct1(earlier$prev), " in ", earlier$year)
   }
   out["Lead"] <- paste0(
-    "In ", last$year, ", ", tolower(tier_words[1]), " took ", num(last$prev, 1), "% of ",
+    "In ", last$year, ", ", tolower(tier_words[1]), " took ", pct1(last$prev), " of ",
     tier_words[3], change, curative_part, "."
   )
-  with_curative <- prev_points[is.finite(prev_points$cur), ]
-  if (nrow(with_curative) > 0) {
-    last_curative <- with_curative$cur[nrow(with_curative)]
-    out["Curative care, last value"] <- num(last_curative, 1, suffix = "%")
-  }
-  out["Preventive care, last value"] <- num(last$prev, 1, suffix = "%")
-  if (isTRUE(is.finite(PREV$median$value))) {
-    out["Median label"] <- paste(ADJ_CAP, "median", num(PREV$median$value, 1, suffix = "%"))
-    out["Median window"] <- paste0(
-      "latest preventive share, ", PREV$window[1], " to ", PREV$window[2]
+  covid_years <- 2020:2022
+  if (AREA) {
+    # the years inside the drawn span that have no data, named in the note
+    missing_years <- c()
+    for (i in seq_len(nrow(FN_PTS))[-1]) {
+      missing_years <- c(missing_years, seq_len(FN_PTS$year[i] - FN_PTS$year[i - 1] - 1) + FN_PTS$year[i - 1])
+    }
+    skipped_note <- ""
+    if (length(missing_years) > 0) {
+      skipped_note <- paste0(
+        " No data for ", knitr::combine_words(as.character(missing_years), oxford_comma = FALSE),
+        "; the chart omits ", if (length(missing_years) > 1) "them" else "it", "."
+      )
+    }
+    # the latest year's shares beside the last year, for bands of 4% or more
+    latest_shares <- unlist(FN_PTS[nrow(FN_PTS), FN_GROUPS$key])
+    for (k in seq_along(latest_shares)) {
+      if (latest_shares[k] >= 4) {
+        out[paste("Band label:", FN_GROUPS$label[k])] <- num(latest_shares[k], 0, suffix = "%")
+      }
+    }
+    out["Figure note"] <- paste0(
+      "Share of ", OF_SHORT[[PREV$tier]], " by health care function (SHA 2011; ", TIER_NOTE[[PREV$tier]], "), ", min(FN_PTS$year),
+      " to ", max(FN_PTS$year), ". Other or not allocated includes HC.9 and any part not ",
+      "covered by reported functions.", skipped_note,
+      if (any(FN_PTS$year %in% covid_years)) {
+        " 2020 to 2022 include COVID-19 testing and vaccination in preventive care."
+      } else {
+        ""
+      },
+      if (isTRUE(is.finite(PREV$median$value))) {
+        paste0(
+          " The ", ADJ, " median for the latest preventive share is ", pct1(PREV$median$value),
+          " (", PREV$window[1], " to ", PREV$window[2], ")."
+        )
+      } else {
+        ""
+      }
     )
-  }
-  if (!is.null(PREV$flat)) {
-    out["Identical years"] <- paste0(
-      "The split is the same in ", PREV$flat[1], " to ", PREV$flat[2]
+  } else {
+    # the line chart of the preventive and the curative share
+    with_curative <- prev_points[is.finite(prev_points$cur), ]
+    if (nrow(with_curative) > 0) {
+      out["Curative care, last value"] <- pct1(with_curative$cur[nrow(with_curative)])
+    }
+    out["Preventive care, last value"] <- pct1(last$prev)
+    if (isTRUE(is.finite(PREV$median$value))) {
+      out["Median label"] <- paste(ADJ_CAP, "median", pct1(PREV$median$value))
+    }
+    out["Figure note"] <- paste0(
+      tier_words[1], " against ", tolower(tier_words[2]), ", % of ", OF_SHORT[[PREV$tier]],
+      " (", TIER_NOTE[[PREV$tier]], ").",
+      if (any(prev_points$year %in% covid_years)) {
+        " 2020 to 2022 include COVID-19 testing and vaccination."
+      } else {
+        ""
+      },
+      if (!is.null(PREV$flat)) {
+        paste0(" The split is the same in ", PREV$flat[1], " to ", PREV$flat[2], ".")
+      } else {
+        ""
+      },
+      if (length(PREV$swings) > 0) {
+        paste0(
+          " The share moves by more than 10 points in one year (",
+          knitr::combine_words(as.character(PREV$swings), oxford_comma = FALSE),
+          "), more likely a change in classification."
+        )
+      } else {
+        ""
+      },
+      if (isTRUE(is.finite(PREV$median$value))) {
+        paste0(
+          " Dashed: median of the ", ADJ, " countries' latest preventive share, ",
+          PREV$window[1], " to ", PREV$window[2], "."
+        )
+      } else {
+        ""
+      }
     )
-  }
-  if (length(PREV$swings) > 0) {
-    swing_years <- knitr::combine_words(as.character(PREV$swings), oxford_comma = FALSE)
-    out["Large one-year moves"] <- paste0("(", swing_years, ")")
   }
   if (!is.null(need_sentence)) {
     out["Need"] <- need_sentence
   }
+  out["Side sentence"] <- "Global data do not show spending shares by region or population group."
 }
-slide_values[[11]] <- out
-knitr::kable(tibble::enframe(slide_values[[11]], name = "What the slide prints", value = "Value"))
+slide_values[[POS[["q07"]]]] <- out
+knitr::kable(tibble::enframe(slide_values[[POS[["q07"]]]], name = "What the slide prints", value = "Value"))
 
-if (PREV$ready) {
+if (AREA) {
+  # The area chart: the functions stacked, curative care at the bottom; the years with data are
+  # evenly spaced, so a year without data is skipped
+  areas <- FN_PTS |>
+    mutate(step = row_number()) |>
+    pivot_longer(all_of(FN_GROUPS$key), names_to = "key", values_to = "v") |>
+    mutate(fn = factor(FN_GROUPS$label[match(key, FN_GROUPS$key)], levels = rev(FN_GROUPS$label)))
+  shown_fn <- FN_GROUPS$label[vapply(FN_GROUPS$key, function(k) any(FN_PTS[[k]] >= 0.5), TRUE)]
+  every_other <- if (nrow(FN_PTS) <= 9) seq_len(nrow(FN_PTS)) else union(seq(1, nrow(FN_PTS), by = 2), nrow(FN_PTS))
+  ggplot(areas, aes(step, v, fill = fn)) +
+    geom_area(colour = NA) +
+    scale_fill_manual(
+      values = c(
+        "Curative care" = WB[["dark"]], "Preventive care" = WB[["teal"]],
+        "Medical goods" = WB[["gold"]], "Governance and administration" = "#8cb53b",
+        "Long-term care" = "#9fc3e0", "Rehabilitative and ancillary services" = "#3c8c5a",
+        "Other or not allocated" = WB[["grey"]]
+      ),
+      breaks = shown_fn
+    ) +
+    scale_x_continuous(breaks = every_other, labels = FN_PTS$year[every_other], expand = expansion(mult = c(0, 0.05))) +
+    scale_y_continuous(limits = c(0, 100), expand = expansion(mult = c(0, 0))) +
+    labs(
+      title = paste0("Share of ", OF_SHORT[[PREV$tier]], " by health care function"),
+      x = NULL,
+      y = paste0("% of ", OF_SHORT[[PREV$tier]])
+    ) +
+    theme_deck()
+} else if (PREV$ready) {
   # the two shares year by year, with the income-group median of the preventive share
   shares <- bind_rows(
     transmute(PREV$pts, year, v = prev, what = "Preventive"),
