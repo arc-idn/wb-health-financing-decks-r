@@ -3201,6 +3201,193 @@ if (!is.null(country_change)) {
 }
 ```
 
+## 9. Is health spending shifting from households and donors to government?
+
+*Is the government share of current health spending rising as the out-of-pocket and external shares fall?*
+
+The slide shows the health financing transition. For each year from 2000 to 2023 we split current health spending into four shares: domestic general government, out of pocket, external, and other private (the remainder, floored at zero). Four panels give the simple average of each World Bank income group's members, where a country counts in a year only when its government, out-of-pocket and external shares are all published, and a year is drawn only when at least eight members and 70% of the group report. A fifth panel draws the country's own path on the same axes, so that the country's first year, its latest year and the average of its group can be read side by side. The lead reports how the government and out-of-pocket shares moved between the first and the latest year, with the group averages when the sentence fits two lines.
+
+```{r slide-09-financing-transition}
+P02_SOURCES <- c(gov = "Government (domestic)", oop = "Out of pocket", ext = "External", oth = "Other private")
+P02_COLOURS <- c(gov = "#12608F", oop = "#DB5C0A", ext = "#276C3A", oth = "#c9d0d6")
+P02_FIRST <- 2000
+P02_YEARS <- P02_FIRST:MAX_YEAR
+
+# the four shares of every country and year in which the three named shares are published
+p02_shares <- fin_wide |>
+  filter(year %in% P02_YEARS, is.finite(gghed_che), is.finite(oops_che), is.finite(ext_che)) |>
+  transmute(
+    iso3, year, gov = gghed_che, oop = oops_che, ext = ext_che,
+    oth = pmax(0, 100 - gghed_che - oops_che - ext_che)
+  )
+
+# the average of each income group's members in each year, drawn only where at least 8 members
+# and 70% of the group report
+P02_INCOME <- c("low", "lower_middle", "upper_middle", "high")
+p02_groups <- lapply(P02_INCOME, function(key) {
+  members <- countries$iso3[countries$income_group == key]
+  yearly <- p02_shares |>
+    filter(iso3 %in% members) |>
+    group_by(year) |>
+    summarise(n = n(), gov = mean(gov), oop = mean(oop), ext = mean(ext), oth = mean(oth)) |>
+    filter(n >= 8, n / length(members) >= 0.7)
+  label <- filter(group_labels, grouping == "income", key == !!key)$label
+  list(key = key, N = length(members), label = sub("^Lower middle", "Lower-middle", sub("^Upper middle", "Upper-middle", label)),
+       series = yearly, adjective = filter(group_labels, grouping == "income", key == !!key)$adjective)
+})
+p02_own <- filter(p02_shares, iso3 == ISO) |> arrange(year)
+p02_start <- if (nrow(p02_own) > 0) p02_own[1, ] else NULL
+p02_end <- if (nrow(p02_own) > 0) p02_own[nrow(p02_own), ] else NULL
+p02_group <- Find(function(g) g$key == INC, p02_groups)
+p02_group_end <- if (!is.null(p02_group) && nrow(p02_group$series) > 0) p02_group$series[nrow(p02_group$series), ] else NULL
+
+p02_pc <- function(x) num(x, 0, suffix = "%")
+p02_verb <- function(a, b) if (b - a >= 2) "rose" else if (a - b >= 2) "fell" else "moved"
+# a country's short name on a chart: the sentence-name list first, then the name without its
+# bracket, and the ISO code when longer than the limit
+pu_short <- function(iso, limit = 16) {
+  chosen <- ifelse(iso %in% names(SENT_ALIAS), SENT_ALIAS[iso], plain_name(countries$name[match(iso, countries$iso3)]))
+  ifelse(nchar(chosen) <= limit, chosen, iso)
+}
+
+# the lead: the sentence with both shares and their group averages when it fits two lines, else
+# the government share alone (with the out-of-pocket share when that fits)
+who <- SENT
+if (is.null(p02_end)) {
+  p02_lead <- paste0("WHO GHED does not publish the sources of ", poss(who), " current health spending.")
+} else {
+  same_year <- !is.null(p02_group_end) && p02_group_end$year == p02_end$year
+  has_span <- !is.null(p02_start) && p02_start$year < p02_end$year
+  versus <- if (same_year) {
+    paste0(", against an average of <b>", p02_pc(p02_group_end$gov), "</b> in ", ADJ, " countries")
+  } else {
+    ""
+  }
+  gov_text <- if (has_span) {
+    paste0(
+      poss(SENT_CAP), " government share of current health spending ",
+      p02_verb(p02_start$gov, p02_end$gov), " from <b>", p02_pc(p02_start$gov), "</b> in ", p02_start$year,
+      " to <b>", p02_pc(p02_end$gov), "</b> in ", p02_end$year, versus
+    )
+  } else {
+    paste0(
+      "Government paid <b>", p02_pc(p02_end$gov), "</b> of ", poss(who), " current health spending in ",
+      p02_end$year, versus
+    )
+  }
+  oop_text <- if (has_span) {
+    paste0(
+      "; the out-of-pocket share ", p02_verb(p02_start$oop, p02_end$oop), " from <b>", p02_pc(p02_start$oop),
+      "</b> to <b>", p02_pc(p02_end$oop), "</b>"
+    )
+  } else {
+    paste0("; the out-of-pocket share was <b>", p02_pc(p02_end$oop), "</b>")
+  }
+  both <- if (has_span && same_year) {
+    paste0(
+      "From ", p02_start$year, " to ", p02_end$year, ", ", poss(who), " government share of current health spending ",
+      p02_verb(p02_start$gov, p02_end$gov), " from <b>", p02_pc(p02_start$gov), "</b> to <b>", p02_pc(p02_end$gov),
+      "</b> (", ADJ, " average ", p02_pc(p02_group_end$gov), ") and out-of-pocket share ",
+      p02_verb(p02_start$oop, p02_end$oop), " from <b>", p02_pc(p02_start$oop), "</b> to <b>", p02_pc(p02_end$oop),
+      "</b> (average ", p02_pc(p02_group_end$oop), ")."
+    )
+  } else {
+    NULL
+  }
+  candidates <- c(both, paste0(gov_text, oop_text, "."), paste0(gov_text, "."))
+  p02_lead <- Find(lead_fits, candidates) %||% paste0(gov_text, ".")
+}
+p02_lead <- gsub("<[^>]+>", "", p02_lead)
+
+# the two sentences under the chart: external financing, and the spread of the group averages
+p02_says <- c()
+if (!is.null(p02_end)) {
+  ext_text <- if (p02_end$ext < 1) "less than 1%" else p02_pc(p02_end$ext)
+  p02_says <- c(p02_says, paste0(
+    "External financing paid ", ext_text, " of ", poss(who), " current health spending in ", p02_end$year,
+    if (!is.null(p02_group_end) && p02_group_end$year == p02_end$year) {
+      paste0(", against an average of ", p02_pc(p02_group_end$ext), " in ", ADJ, " countries.")
+    } else {
+      "."
+    }
+  ))
+}
+lowest <- p02_groups[[1]]$series
+highest <- p02_groups[[4]]$series
+if (nrow(lowest) > 0 && nrow(highest) > 0 && lowest$year[nrow(lowest)] == highest$year[nrow(highest)]) {
+  lo <- lowest[nrow(lowest), ]
+  hi <- highest[nrow(highest), ]
+  p02_says <- c(p02_says, paste0(
+    "In ", lo$year, ", average government shares range from ", p02_pc(lo$gov), " in low-income to ",
+    p02_pc(hi$gov), " in high-income countries; out-of-pocket shares range from ", p02_pc(lo$oop), " to ",
+    p02_pc(hi$oop), "."
+  ))
+}
+
+# the labels inside the bands: the latest year of every panel, and the first year of the
+# country's own path when it lies at least eight years before; a band is labelled from 9%
+p02_band_labels <- function(row) {
+  shown <- c("gov", "oop", "ext")
+  vapply(shown[unlist(row[shown]) >= 9], function(k) p02_pc(row[[k]]), "")
+}
+out <- c(Lead = p02_lead)
+out["Axis title"] <- "% of current health spending"
+for (g in p02_groups) {
+  out[paste(g$label, "name")] <- g$label
+  out[paste(g$label, "kind")] <- if (g$key == INC) {
+    paste0(poss(pu_short(ISO, 16)), " group")
+  } else {
+    paste(g$N, "countries")
+  }
+  if (nrow(g$series) > 0) {
+    out[paste(g$label, "labels")] <- paste(p02_band_labels(g$series[nrow(g$series), ]), collapse = " ")
+  } else {
+    out[paste(g$label, "labels")] <- "Not available"
+  }
+}
+out["Own path name"] <- pu_short(ISO, 18)
+out["Own path kind"] <- "own path"
+if (!is.null(p02_end)) {
+  out["Own path, latest year"] <- paste(p02_band_labels(p02_end), collapse = " ")
+  if (!is.null(p02_start) && p02_end$year - p02_start$year >= 8) {
+    out["Own path, first year"] <- paste(p02_band_labels(p02_start), collapse = " ")
+  }
+}
+out["Legend"] <- paste(P02_SOURCES, collapse = " ")
+out["Footnote"] <- paste0(
+  "Current health spending by source, ", P02_FIRST, " to ", MAX_YEAR, ". Income groups: simple average across members (",
+  paste(vapply(p02_groups, function(g) g$N, 0), collapse = ", "),
+  " countries), using one classification for every year. Other private: voluntary insurance, enterprises and other domestic private sources."
+)
+for (i in seq_along(p02_says)) out[paste("Sentence", i)] <- p02_says[i]
+slide_values[[SLOT[["p02"]]]] <- out
+knitr::kable(tibble::enframe(slide_values[[SLOT[["p02"]]]], name = "What the slide prints", value = "Value"))
+
+# The figure: the four shares as stacked areas, one panel per income group and one for the
+# country's own path; the first group counted gives the bottom band
+p02_plot_data <- bind_rows(
+  lapply(p02_groups, function(g) mutate(g$series, panel = g$label)),
+  mutate(p02_own, panel = paste(pu_short(ISO, 18), "(own path)"))
+) |>
+  pivot_longer(all_of(c("gov", "oop", "ext", "oth")), names_to = "source", values_to = "share") |>
+  mutate(
+    panel = factor(panel, levels = c(vapply(p02_groups, function(g) g$label, ""), paste(pu_short(ISO, 18), "(own path)"))),
+    source = factor(source, levels = c("oth", "ext", "oop", "gov"))
+  )
+ggplot(p02_plot_data, aes(year, share, fill = source)) +
+  geom_area(position = "stack") +
+  facet_wrap(~panel, nrow = 1) +
+  scale_fill_manual(values = P02_COLOURS, labels = P02_SOURCES, breaks = c("gov", "oop", "ext", "oth")) +
+  scale_x_continuous(breaks = c(2000, 2010, 2020)) +
+  scale_y_continuous(limits = c(0, 100), expand = expansion(mult = c(0, 0))) +
+  labs(
+    title = paste0("Current health spending by source, ", P02_FIRST, " to ", MAX_YEAR),
+    subtitle = "Average of each income group's members, and the country's own path",
+    x = NULL, y = "% of current health spending"
+  ) +
+  theme_deck()
+```
+
 ## Annex A15. Are health outcomes commensurate with health spending?
 
 Premature mortality from noncommunicable diseases is compared with health expenditure per person, measured in PPP international dollars, across countries in `r if (isTRUE(HEALTH_PPP$ready)) HEALTH_PPP$cyear else "the benchmark year"`. The fitted relationship represents the mortality level typically observed at a given expenditure level. `r SHORT` is positioned relative to this benchmark and compared with four geographically relevant countries with similar spending. The accompanying composite score incorporates premature NCD, under-five, and maternal mortality. Countries below the mortality curve perform better than the cross-country benchmark at their expenditure level. These patterns are associations, not estimates of the causal effect of spending; NCD mortality estimates may also rely on statistical modelling where vital registration is incomplete.
