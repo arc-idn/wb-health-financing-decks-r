@@ -1916,40 +1916,96 @@ knitr::kable(tibble::enframe(slide_values[[1]], name = "What the slide prints", 
 
 ## 2. Key policy questions
 
-The assessment is organised around four areas: fiscal capacity and historical spending trends; health outcomes and financial protection relative to expenditure; the distribution of resources across essential services and inputs; and prospective fiscal space. The annex provides supplementary performance diagnostics and monetary results in US dollars. Where national-currency conversions are unavailable, results are already presented in US dollars and the six currency-conversion annexes are omitted.
+The contents slide lists the questions of the deck in four groups, with the slide number of each question: fiscal size and trend, health spending efficiency, health budget execution, and fiscal space projection. Three front slides (the key messages, the country at a glance and the distance to the SDG health targets) come before the first group, and the annex follows the groups. The annex holds the US dollar copies of the slides that show money, then the outcome scatters against health spending, the health-for-spending diagnostic and the tax revenue threshold. Where national-currency conversions are unavailable, the main slides are already in US dollars and the ten US dollar copies are omitted, so every later slide moves up by ten places.
+
+We first write down the deck's rows in order, because every slide number below, and every cross-reference between slides, is read from this table.
 
 ```{r slide-02-contents}
-# the positions of the fourteen main slides; the annex copies follow when there is local
-# currency
-POS <- c(
-  q09 = 3, a3 = 4, q01 = 5, q02 = 6, q03 = 7, q04 = 8, q05 = 9, q06 = 10, q07 = 11, q08 = 12,
-  bs = 13, q10 = 14, q11 = 15, a1 = 17
+# The deck's rows after the cover and the contents, in the deck's order. The US$ copies are
+# rows of their own (key "<slide>-usd"); a country without local-currency data has no copy,
+# because its main slides are already in US$.
+# heading: what the contents slide prints; label: what it prints for a US$ copy or an annex
+# slide that uses a label (use_label), else the heading.
+DECK <- tibble::tribble(
+  ~key, ~group, ~annex, ~heading, ~label, ~use_label,
+  "k01", "front", NA, "Bottom line up front", NA, FALSE,
+  "p01", "front", NA, "How does the country compare with its peers?", NA, FALSE,
+  "o05", "front", NA, "How far is the country from the SDG health targets for 2030?", NA, FALSE,
+  "q09", "fiscal", NA, "The decomposition of government health spending", NA, FALSE,
+  "f01", "fiscal", NA, "Is revenue low, and does spending exceed it?", NA, FALSE,
+  "a3", "fiscal", NA, "What drove the change in government health spending?", NA, FALSE,
+  "p02", "fiscal", NA, "Is health spending shifting from households and donors to government?", NA, FALSE,
+  "f06", "fiscal", NA, "Who pays for health care if external financing falls?", NA, FALSE,
+  "a1", "efficiency", NA, "What is the main performance gap: health, financial protection, or both?", NA, FALSE,
+  "q02", "efficiency", NA, "Does the country achieve stronger financial protection for its spending?", NA, FALSE,
+  "p03", "efficiency", NA, "How close is the country to universal health coverage?", NA, FALSE,
+  "q03", "efficiency", NA, "Are financing and performance moving in the right direction?", NA, FALSE,
+  "bp01", "efficiency", NA, "Do budgets match coverage, and how is spending pooled?", NA, FALSE,
+  "wm01", "execution", NA, "Does the country have the health workforce it needs, and who pays for medicines?", NA, FALSE,
+  "q07", "execution", NA, "Does funding reach the services and populations with the greatest need?", NA, FALSE,
+  "bs", "projection", NA, "What is health budget space?", NA, FALSE,
+  "f03", "projection", NA, "How fast does total health spending grow with income?", NA, FALSE,
+  "f04", "projection", NA, "How far does the health budget grow if health keeps its share?", NA, FALSE,
+  "f05", "projection", NA, "How far could health's share of government spending rise?", NA, FALSE,
+  "q10", "projection", NA, "What fiscal space can growth and health prioritisation create?", NA, FALSE,
+  "q11", "projection", NA, "How much more funding is needed, and what would it buy?", NA, FALSE,
+  "divider", "divider", NA, "Annex", NA, FALSE,
+  "q09-usd", "annex", "A1", "The decomposition of government health spending", "Decomposition, US$", TRUE,
+  "q01-usd", "annex", "A2", "Does the country achieve better health for its spending?", "Health for spending, US$", TRUE,
+  "q02-usd", "annex", "A3", "Does the country achieve stronger financial protection for its spending?", "Financial protection, US$", TRUE,
+  "q04-usd", "annex", "A4", "Do health budgets translate into services?", "Budgets and services, US$", TRUE,
+  "f03-usd", "annex", "A5", "How fast does total health spending grow with income?", "Health spending and income, US$", TRUE,
+  "f04-usd", "annex", "A6", "How far does the health budget grow if health keeps its share?", "Passive projection, US$", TRUE,
+  "f05-usd", "annex", "A7", "How far could health's share of government spending rise?", "Health priority ladder, US$", TRUE,
+  "q10-usd", "annex", "A8", "What fiscal space can growth and health prioritisation create?", "Fiscal space, US$", TRUE,
+  "f06-usd", "annex", "A9", "Who pays for health care if external financing falls?", "Health spending by source, US$", TRUE,
+  "q11-usd", "annex", "A10", "How much more funding is needed, and what would it buy?", "Funding needed, US$", TRUE,
+  "o01", "annex", "A11", "Maternal mortality and health spending", "Maternal mortality and spending", TRUE,
+  "o02", "annex", "A12", "Tuberculosis and health spending", "Tuberculosis and spending", TRUE,
+  "o03", "annex", "A13", "Stunting and health spending", "Stunting and spending", TRUE,
+  "o04", "annex", "A14", "Under-five mortality and health spending", "Under-five mortality and spending", TRUE,
+  "q01", "annex", "A15", "Does the country achieve better health for its spending?", "Health for spending", FALSE,
+  "f02", "annex", "A16", "Does tax revenue reach the 15% of GDP threshold?", "Tax revenue threshold", FALSE
 )
-TITLES <- c(
-  q09 = "The decomposition of government health spending",
-  a3 = "What drove the change in government health spending?",
-  q01 = "Does the country achieve better health for its spending?",
-  q02 = "Does the country achieve stronger financial protection for its spending?",
-  q03 = "Are financing and performance moving in the right direction?",
-  q04 = "Do health budgets translate into services?",
-  q05 = "Does the country have the health workforce it needs?",
-  q06 = "Are essential medicines available, and who pays for them?",
-  q07 = "Does funding reach the services and populations with the greatest need?",
-  q08 = "Do pooling and purchasing arrangements support the right care?",
-  bs = "What is health budget space?",
-  q10 = "What fiscal space can growth and health prioritisation create?",
-  q11 = "How much more funding is needed, and what would it buy?",
-  a1 = "Annex A1: What is the main performance gap: health, financial protection, or both?"
-)
-N_SLIDES <- if (LCU_MAIN) 23 else 17
-contents <- data.frame(Slide = c(1, 2, POS), Title = c("Cover", "Contents", TITLES))
-knitr::kable(contents, row.names = FALSE)
+DECK <- DECK[LCU_MAIN | !grepl("-usd$", DECK$key), ]
+DECK$pos <- seq_len(nrow(DECK)) + 2 # the cover is slide 1 and the contents slide 2
+POS <- setNames(DECK$pos, DECK$key) # the slide number of every row, by key
+N_SLIDES <- nrow(DECK) + 2
 
-out <- setNames(paste(POS, TITLES), paste("Row", POS))
-if (LCU_MAIN) {
-  annex_row <- "18 Annex A2 to A7: slides 3, 5, 6, 8, 14 and 15 at market exchange rates, US$"
-  out["Annex row"] <- annex_row
+# a row's line in the contents: the slide's heading, or for an annex row "Annex A5: <label>"
+toc_text <- ifelse(
+  !is.na(DECK$annex),
+  paste0("Annex ", DECK$annex, ": ", ifelse(DECK$use_label, DECK$label, DECK$heading)),
+  DECK$heading
+)
+toc <- DECK[!DECK$group %in% c("front", "divider", "annex"), ]
+out <- setNames(paste(toc$pos, toc$heading), paste("Row", toc$pos))
+
+# The annex band of the contents: the US$ copies share one line that names the main slides
+# they repeat (in ascending order; a copy whose main slide has moved to the annex adds none);
+# the outcome scatters share a second line; every other annex row has its own line.
+annex_rows <- DECK[DECK$group == "annex", ]
+usd_rows <- annex_rows[grepl("-usd$", annex_rows$key), ]
+if (nrow(usd_rows) > 0) {
+  main_rows <- DECK[is.na(DECK$annex), ]
+  main_of_copy <- main_rows$pos[match(sub("-usd$", "", usd_rows$key), main_rows$key)]
+  main_of_copy <- sort(main_of_copy[!is.na(main_of_copy)])
+  out[paste("Row", usd_rows$pos[1])] <- paste0(
+    usd_rows$pos[1], " Annex ", usd_rows$annex[1], " to ", usd_rows$annex[nrow(usd_rows)],
+    ": slides ", knitr::combine_words(main_of_copy, oxford_comma = FALSE),
+    " at market exchange rates, US$"
+  )
 }
+scatter_rows <- annex_rows[annex_rows$key %in% c("o01", "o02", "o03", "o04"), ]
+out[paste("Row", scatter_rows$pos[1])] <- paste0(
+  scatter_rows$pos[1], " Annex ", scatter_rows$annex[1], " to ",
+  scatter_rows$annex[nrow(scatter_rows)],
+  ": maternal mortality, tuberculosis, stunting and under-five mortality against health spending"
+)
+other_annex <- annex_rows[annex_rows$key %in% c("q01", "f02"), ]
+out[paste("Row", other_annex$pos)] <- paste(other_annex$pos, toc_text[match(other_annex$key, DECK$key)])
+knitr::kable(data.frame(Slide = c(1, 2, DECK$pos), Title = c("Cover", "Contents", toc_text)), row.names = FALSE)
+
 slide_values[[2]] <- out
 knitr::kable(tibble::enframe(slide_values[[2]], name = "What the slide prints", value = "Value"))
 ```
@@ -4773,7 +4829,7 @@ if (!ISO %in% REF$iso3) {
     }
     # Second, once the values and the fixed wording are taken out, no number may be left
     # (we drop the page number in the footer first)
-    rest <- sub("\u00b7 [0-9]+ / [0-9]+$", "", slide_text)
+    rest <- sub("\u00b7 [0-9]+ / [0-9]+( Official Use Only)?$", "", slide_text)
     rest <- mask(rest)
     for (value in values[order(-nchar(values))]) {
       rest <- gsub(value_pattern(mask(value)), " ", rest, perl = TRUE)
