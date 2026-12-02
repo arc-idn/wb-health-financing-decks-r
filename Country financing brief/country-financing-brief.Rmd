@@ -2704,8 +2704,7 @@ widest <- vapply(head(red_rows, 2), function(r) r$spec$gap, "")
 lead_fits <- function(text) {
   bold_text <- paste(regmatches(text, gregexpr("<b>.*?</b>", text))[[1]], collapse = "")
   bold_chars <- nchar(gsub("</?b>", "", bold_text))
-  # the deck measures the escaped text, in which an apostrophe takes five characters (&#39;)
-  plain_chars <- nchar(gsub("<[^>]+>", "", gsub("'", "&#39;", text))) - bold_chars
+  plain_chars <- nchar(gsub("<[^>]+>", "", text)) - bold_chars
   (plain_chars * 0.48 + bold_chars * 0.53) * 27 * 1.06 <= 2 * 1320
 }
 NBSP <- " "
@@ -2730,7 +2729,8 @@ variants <- c(
   paste0(SENT_CAP, " met or surpassed ", c(by_income, by_region)[1], gaps_text, "."),
   paste0(SENT_CAP, " met or surpassed ", both, ".")
 )
-lead <- Find(lead_fits, variants)
+# slide 4 measures the escaped country name, in which an apostrophe takes five characters (&#39;)
+lead <- Find(function(text) lead_fits(gsub("'", "&#39;", text)), variants)
 if (is.null(lead)) {
   lead <- paste0(SENT_CAP, " met or surpassed ", c(by_income, by_region)[1], ".")
 }
@@ -3396,17 +3396,17 @@ if (nrow(f01_own %||% data.frame()) == 1 && is.finite(f01_med$x) && is.finite(f0
     "higher revenue"
   }
   spending_words <- if (near_spending) {
-    "spending about as far above the median as the typical peer's"
+    "spending exceeding revenue about as much as in the median country"
   } else if (f01_own$y > f01_med$y) {
-    "spending further above the median than the typical peer's"
+    "spending exceeding revenue by more than in the median country"
   } else {
-    "spending held closer to the median"
+    "spending closer to revenue than in the median country"
   }
   f01_where <- paste0(revenue_words, ", with ", spending_words)
 }
 
 # the lead: the longest of two wordings that fits two lines
-f01_pct <- function(x) num(x, 1, suffix = "%")
+f01_pct <- function(x) pct_txt(x)
 if (!f01_ready) {
   f01_lead <- paste(
     "Revenue, government spending and health's share of government spending have no common",
