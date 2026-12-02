@@ -1974,6 +1974,11 @@ if (!LCU_MAIN) {
   SLOT[c("o01", "o02", "o03", "o04", "q01", "f02")] <- 25:30
 }
 
+# The printed values of one slide as a table: what the slide prints, and the value we computed
+show_values <- function(n) {
+  knitr::kable(tibble::enframe(slide_values[[n]], name = "What the slide prints", value = "Value"))
+}
+
 # The two published parts of financial hardship (WHO GHO), read here for the slides that show them
 hardship_parts <- readRDS("data/hardship_parts.rds")
 # the SDG health targets and the baseline year of the relative one
@@ -2014,7 +2019,10 @@ plain_name <- function(x) trimws(sub("\\s*\\(.*\\)\\s*$", "", x))
 # a country's name on a chart of the fiscal slides
 fx_name <- function(iso) {
   full <- countries$name[match(iso, countries$iso3)]
-  chosen <- ifelse(iso %in% names(FX_ALIAS), FX_ALIAS[iso], ifelse(iso %in% names(SENT_ALIAS), SENT_ALIAS[iso], plain_name(full)))
+  chosen <- ifelse(
+    iso %in% names(FX_ALIAS), FX_ALIAS[iso],
+    ifelse(iso %in% names(SENT_ALIAS), SENT_ALIAS[iso], plain_name(full))
+  )
   ifelse(nchar(chosen) <= 18, chosen, iso)
 }
 # a country's name in a running sentence of the fiscal slides, with "the" where English uses it
@@ -2029,15 +2037,18 @@ fx_sent <- function(iso) {
 # whether an answer with <b> parts is estimated to fit two lines of the lead: the deck's width
 # estimate of the helper chunk above (lead_width), as one test
 lead_fits_two <- function(html) lead_width(html) <= LEAD_LIMIT
-# the first value, or the second when the first is NULL (rlang's operator, kept here in one line)
-`%||%` <- function(a, b) if (is.null(a)) b else a
+# the first value, or the second when the first is NULL (the operator that R 4.4 adds to base R)
+assign("%||%", function(a, b) if (is.null(a)) b else a)
 
 # The deck's short name in running text (Lao PDR, DR Congo): the sentence-name list, else the
 # name without its bracket
 SHORT_NAME <- if (ISO %in% names(SENT_ALIAS)) unname(SENT_ALIAS[ISO]) else SHORT
 # any country's name in a running sentence of the overview slides, with "the" where English uses it
 pu_sent <- function(iso) {
-  chosen <- ifelse(iso %in% names(SENT_ALIAS), SENT_ALIAS[iso], plain_name(countries$name[match(iso, countries$iso3)]))
+  chosen <- ifelse(
+    iso %in% names(SENT_ALIAS), SENT_ALIAS[iso],
+    plain_name(countries$name[match(iso, countries$iso3)])
+  )
   ifelse(grepl(WITH_THE, chosen), paste("the", chosen), chosen)
 }
 
@@ -2063,20 +2074,30 @@ AG <- tibble::tribble(
   ~panel, ~id, ~src, ~label, ~dir, ~dec, ~real, ~survey, ~chg, ~floor, ~gap,
   1, "life", "out", "Life expectancy, years", 1, 1, NA, FALSE, "rel", 0, "life expectancy",
   1, "u5", "out", "Under-5 deaths per 1,000", -1, 0, NA, FALSE, "rel", 0, "under-five mortality",
-  1, "maternal", "out", "Maternal deaths per 100,000", -1, 0, NA, FALSE, "rel", 0, "maternal mortality",
+  1, "maternal", "out", "Maternal deaths per 100,000", -1, 0, NA, FALSE, "rel", 0,
+  "maternal mortality",
   1, "ncd", "out", "Premature NCD deaths, %", -1, 1, NA, FALSE, "rel", 0, "premature NCD mortality",
   1, "uhc", "out", "Service coverage index", 1, 0, NA, FALSE, "rel", 0, "service coverage",
   1, "dtp", "out", "DTP3 immunisation, %", 1, 0, NA, FALSE, "rel", 0, "immunisation",
-  1, "births", "out", "Skilled birth attendance, %", 1, 0, NA, TRUE, "rel", 0, "skilled birth attendance",
+  1, "births", "out", "Skilled birth attendance, %", 1, 0, NA, TRUE, "rel", 0,
+  "skilled birth attendance",
   2, "hardship", "out", "Financial hardship, %", -1, 1, NA, TRUE, "rel", 0, "financial hardship",
-  2, "impov", "parts", "Impoverishing spending, %", -1, 1, NA, TRUE, "rel", 0, "impoverishing health spending",
-  2, "oops_che", "fin", "Out-of-pocket share, %", -1, 0, NA, FALSE, "rel", 0, "out-of-pocket spending",
-  3, "che_ppp_pc", "fin", "Health spending per person", 1, 0, "che", FALSE, "rel", 0, "health spending per person",
-  3, "gghed_ppp_pc", "fin", "Health budget per person", 1, 0, "gghe", FALSE, "rel", 0, "government health spending per person",
-  3, "gghed_gdp", "fin", "Health budget, % of GDP", 1, 1, NA, FALSE, "rel", 0, "government health spending as a share of GDP",
-  3, "gghed_gge", "fin", "Health share of the budget, %", 1, 1, NA, FALSE, "rel", 0, "health's share of government spending",
-  3, "gghed_che", "fin", "Government share, %", 1, 0, NA, FALSE, "rel", 0, "the government share of health spending",
-  3, "ext_che", "fin", "External share, %", -1, 0, NA, FALSE, "rel", 0, "reliance on external financing",
+  2, "impov", "parts", "Impoverishing spending, %", -1, 1, NA, TRUE, "rel", 0,
+  "impoverishing health spending",
+  2, "oops_che", "fin", "Out-of-pocket share, %", -1, 0, NA, FALSE, "rel", 0,
+  "out-of-pocket spending",
+  3, "che_ppp_pc", "fin", "Health spending per person", 1, 0, "che", FALSE, "rel", 0,
+  "health spending per person",
+  3, "gghed_ppp_pc", "fin", "Health budget per person", 1, 0, "gghe", FALSE, "rel", 0,
+  "government health spending per person",
+  3, "gghed_gdp", "fin", "Health budget, % of GDP", 1, 1, NA, FALSE, "rel", 0,
+  "government health spending as a share of GDP",
+  3, "gghed_gge", "fin", "Health share of the budget, %", 1, 1, NA, FALSE, "rel", 0,
+  "health's share of government spending",
+  3, "gghed_che", "fin", "Government share, %", 1, 0, NA, FALSE, "rel", 0,
+  "the government share of health spending",
+  3, "ext_che", "fin", "External share, %", -1, 0, NA, FALSE, "rel", 0,
+  "reliance on external financing",
   4, "gdp_ppp_pc", "gdp", "GDP per person, Int$", 1, 0, "gdp", FALSE, "rel", 0, "GDP per person",
   4, "rev", "weo", "Revenue, % of GDP", 1, 1, NA, FALSE, "rel", 0, "government revenue",
   4, "exp", "weo", "Spending, % of GDP", 1, 1, NA, FALSE, "rel", 0, "government spending",
@@ -2097,10 +2118,14 @@ ag_series <- function(src, indicator) {
     out = outc |> filter(id == indicator) |> select(iso3, year, value),
     parts = hardship_parts |> transmute(iso3, year, value = impov),
     fin = fin |> filter(code == indicator) |> select(iso3, year, value),
-    gdp = fin_wide |> transmute(iso3, year, value = ifelse(che_gdp > 0, che_ppp_pc * 100 / che_gdp, NA)),
+    gdp = fin_wide |> transmute(
+      iso3, year, value = ifelse(che_gdp > 0, che_ppp_pc * 100 / che_gdp, NA)
+    ),
     weo = imf_weo |>
       filter(year <= coalesce(last_actual, MAX_YEAR)) |>
-      transmute(iso3, year, value = switch(indicator, rev = revenue, exp = expenditure, bal = balance))
+      transmute(
+        iso3, year, value = switch(indicator, rev = revenue, exp = expenditure, bal = balance)
+      )
   )
   filter(series, is.finite(value), year >= 1990, year <= MAX_YEAR)
 }
@@ -2110,7 +2135,9 @@ ag_real <- function(kind) {
   real <- switch(kind,
     che = transmute(fin_wide, iso3, year, value = che_usd2023_pc),
     gghe = transmute(fin_wide, iso3, year, value = che_usd2023_pc * gghed_che * 0.01),
-    gdp = transmute(fin_wide, iso3, year, value = ifelse(che_gdp > 0, che_usd2023_pc * 100 / che_gdp, NA))
+    gdp = transmute(
+      fin_wide, iso3, year, value = ifelse(che_gdp > 0, che_usd2023_pc * 100 / che_gdp, NA)
+    )
   )
   filter(real, is.finite(value), year >= 1990, year <= MAX_YEAR)
 }
@@ -2238,7 +2265,9 @@ ag_fmt <- function(spec, x) {
 # a trend with its sign: no decimal from 10 a year up, a percent sign unless in points
 ag_fmt_trend <- function(rate, kind) {
   digits <- ifelse(abs(rate) >= 10, 0, 1)
-  ifelse(is.finite(rate), num(rate, digits, suffix = ifelse(kind == "pp", "", "%"), plus = TRUE), "n/a")
+  ifelse(
+    is.finite(rate), num(rate, digits, suffix = ifelse(kind == "pp", "", "%"), plus = TRUE), "n/a"
+  )
 }
 # how far below the income median a red light is, in interquartile ranges, so that gaps on
 # different scales can be ranked
@@ -2247,7 +2276,8 @@ ag_spread <- function(row) {
     return(NA_real_)
   }
   worse <- if (row$spec$dir > 0) row$income$value - row$value else row$value - row$income$value
-  iqr <- if (is.finite(row$income$q3) && is.finite(row$income$q1)) row$income$q3 - row$income$q1 else 0
+  has_quartiles <- is.finite(row$income$q3) && is.finite(row$income$q1)
+  iqr <- if (has_quartiles) row$income$q3 - row$income$q1 else 0
   worse / ifelse(iqr > 0, iqr, max(abs(row$income$value), 1))
 }
 
@@ -2261,7 +2291,9 @@ ok_income <- sum(vapply(ag_rows, function(r) r$light_income == "green", TRUE))
 ok_region <- sum(vapply(ag_rows, function(r) r$light_region == "green", TRUE))
 red_rows <- Filter(function(r) r$light_income == "red", ag_rows)
 red_spread <- vapply(red_rows, ag_spread, 0)
-red_rows <- red_rows[order(-red_spread, seq_along(red_spread))[is.finite(red_spread[order(-red_spread, seq_along(red_spread))])]]
+red_rows <- red_rows[order(
+  -red_spread, seq_along(red_spread)
+)[is.finite(red_spread[order(-red_spread, seq_along(red_spread))])]]
 widest <- vapply(head(red_rows, 2), function(r) r$spec$gap, "")
 lead_fits <- function(text) {
   bold_text <- paste(regmatches(text, gregexpr("<b>.*?</b>", text))[[1]], collapse = "")
@@ -2315,9 +2347,12 @@ out["Legend"] <- paste0(
   " (income):"
 )
 out["Legend, yellow"] <- "worse by up to 10%"
-out["Footnote, year"] <- "Year: each country's latest year; medians for that year (survey measures: latest survey since 2000)."
+out["Footnote, year"] <- paste(
+  "Year: each country's latest year; medians for that year",
+  "(survey measures: latest survey since 2000)."
+)
 slide_values[[SLOT[["p01"]]]] <- out
-knitr::kable(tibble::enframe(slide_values[[SLOT[["p01"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["p01"]])
 ```
 
 ## 5. How far is the country from the SDG health targets for 2030?
@@ -2431,7 +2466,9 @@ sdg_target_text <- function(r) {
     sdg_fmt_target(r)
   )
 }
-sdg_unit_short <- function(r) if (r$spec$pct) "" else paste0(" ", sub(" live births", "", r$spec$unit))
+sdg_unit_short <- function(r) {
+  if (r$spec$pct) "" else paste0(" ", sub(" live births", "", r$spec$unit))
+}
 
 # The lead: how many targets are met, on track or off track, and the target furthest off at the
 # recent pace. We keep the longest of three endings that fits two lines (see the lead width
@@ -2457,7 +2494,8 @@ if (n_data == 0) {
     )
   } else {
     paste0(
-      SENT_CAP, " ", knitr::combine_words(paste0(verbs[keep], " <b>", counts[keep], "</b>"), oxford_comma = FALSE),
+      SENT_CAP, " ",
+      knitr::combine_words(paste0(verbs[keep], " <b>", counts[keep], "</b>"), oxford_comma = FALSE),
       " of the ", n_data, " SDG health targets for 2030", some
     )
   }
@@ -2468,11 +2506,14 @@ if (n_data == 0) {
     since <- if (!is.null(furthest$first)) paste0(" since ", furthest$first$year) else ""
     tails <- c(
       paste0(
-        "; at the pace", since, ", ", furthest$spec$noun, " would be <b>", sdg_fmt(furthest, furthest$proj),
-        sdg_unit_short(furthest), "</b> in 2030, while the target is ", sdg_target_text(furthest), "."
+        "; at the pace", since, ", ", furthest$spec$noun, " would be <b>",
+        sdg_fmt(furthest, furthest$proj),
+        sdg_unit_short(furthest), "</b> in 2030, while the target is ", sdg_target_text(furthest),
+        "."
       ),
       paste0(
-        "; at the pace", since, ", ", furthest$spec$noun, " would be <b>", sdg_fmt(furthest, furthest$proj),
+        "; at the pace", since, ", ", furthest$spec$noun, " would be <b>",
+        sdg_fmt(furthest, furthest$proj),
         "</b> in 2030, while the target is ", sdg_target_text(furthest), "."
       ),
       "."
@@ -2492,7 +2533,9 @@ for (r in sdg_rows) {
   } else {
     if (is.finite(r$proj)) out[paste(r$spec$name, "path to 2030")] <- sdg_fmt(r, r$proj)
     out[paste(r$spec$name, "target label")] <- paste("Target", sdg_fmt_target(r))
-    out[paste(r$spec$name, "latest")] <- paste0("Latest, ", r$last$year, ": ", sdg_fmt(r, r$last$value))
+    out[paste(
+      r$spec$name, "latest"
+    )] <- paste0("Latest, ", r$last$year, ": ", sdg_fmt(r, r$last$value))
     out[paste(r$spec$name, "target")] <- paste0("Target, ", r$end, ": ", sdg_target_text(r))
     out[paste(r$spec$name, "since")] <- if (!is.null(r$first)) {
       paste0("Since ", r$first$year, ": ", sdg_rate(r$rate), " a year")
@@ -2510,7 +2553,8 @@ for (r in sdg_rows) {
 out["Footnote"] <- paste(
   "Solid line: estimates from 2010. Dashed line: the path to 2030 if the annual change since 2015",
   "continues, an illustration, not a forecast. Gold dashed line: the 2030 target. Change a year:",
-  "compound average. Needed: the change a year from the latest year that reaches the target in 2030.",
+  "compound average. Needed: the change a year from the latest year that reaches the target",
+  "in 2030.",
   "Premature NCD deaths: the target is one-third below the 2015 level. Maternal mortality: the SDG",
   "target is set for the world as a whole and is used here as a benchmark."
 )
@@ -2518,14 +2562,18 @@ out["Source"] <- paste(
   "United Nations: Sustainable Development Goal targets 3.1, 3.2 and 3.4."
 )
 slide_values[[SLOT[["o05"]]]] <- out
-knitr::kable(tibble::enframe(slide_values[[SLOT[["o05"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["o05"]])
 
 # The figure: one panel per target with the estimates from 2010, the path to 2030 at the recent
 # pace (dashed) and the target (gold)
-sdg_lines <- bind_rows(lapply(Filter(function(r) !is.null(r$last) && is.finite(r$target), sdg_rows), function(r) {
+sdg_lines <- bind_rows(lapply(Filter(
+  function(r) !is.null(r$last) && is.finite(r$target), sdg_rows
+), function(r) {
   x0 <- min(2010, if (!is.null(r$first)) r$first$year else 2010)
   observed <- outc |>
-    filter(iso3 == ISO, id == r$spec$id, is.finite(value), value > 0, year >= x0, year <= MAX_YEAR) |>
+    filter(
+      iso3 == ISO, id == r$spec$id, is.finite(value), value > 0, year >= x0, year <= MAX_YEAR
+    ) |>
     transmute(panel = r$spec$name, kind = "Estimates", year, value)
   path <- if (is.finite(r$proj)) {
     tibble(
@@ -2537,7 +2585,9 @@ sdg_lines <- bind_rows(lapply(Filter(function(r) !is.null(r$last) && is.finite(r
   }
   bind_rows(observed, path)
 }))
-sdg_targets_line <- bind_rows(lapply(Filter(function(r) !is.null(r$last) && is.finite(r$target), sdg_rows), function(r) {
+sdg_targets_line <- bind_rows(lapply(Filter(
+  function(r) !is.null(r$last) && is.finite(r$target), sdg_rows
+), function(r) {
   tibble(panel = r$spec$name, target = r$target)
 }))
 if (nrow(sdg_lines) > 0) {
@@ -2845,7 +2895,7 @@ if (Q09$ready && !is.null(FALLBACK_NOTE)) {
   values["Currency note"] <- FALLBACK_NOTE
 }
 slide_values[[SLOT[["q09"]]]] <- values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["q09"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["q09"]])
 if (!is.null(SLIDE3$main$plot)) print(SLIDE3$main$plot)
 ```
 
@@ -2902,7 +2952,9 @@ if (f01_ready) {
     if (length(v) == 1 && is.finite(v)) v else 0
   }
   candidates <- INC_MEMBERS[INC_MEMBERS != ISO]
-  candidates <- candidates[candidates %in% f01_points$iso3 | vapply(candidates, function(m) is.finite(f01_share_of(m)), TRUE)]
+  candidates <- candidates[candidates %in% f01_points$iso3 | vapply(
+    candidates, function(m) is.finite(f01_share_of(m)), TRUE
+  )]
   by_population <- function(isos) isos[order(-vapply(isos, population, 0), seq_along(isos))]
   in_region <- by_population(candidates[candidates %in% REG_MEMBERS])
   f01_named <- head(in_region, F01_PEERS)
@@ -2914,11 +2966,17 @@ if (f01_ready) {
 
 # health's share of government spending: the country, the group medians and the rank
 f01_share <- if (f01_ready) f01_share_of(ISO) else NA_real_
-f01_share_med <- if (f01_ready) inc_medians$gghed_gge[match(f01_year, inc_medians$year)] else NA_real_
+f01_share_med <- if (f01_ready) inc_medians$gghed_gge[match(
+  f01_year, inc_medians$year
+)] else NA_real_
 f01_share_reg <- NA_real_
 if (f01_ready) {
-  reg_row <- filter(gstats, grouping == "wb_region", key == REG, code == "gghed_gge", year == f01_year)
-  if (nrow(reg_row) == 1 && !reg_row$suppressed && is.finite(reg_row$median)) f01_share_reg <- reg_row$median
+  reg_row <- filter(
+    gstats, grouping == "wb_region", key == REG, code == "gghed_gge", year == f01_year
+  )
+  if (nrow(reg_row) == 1 && !reg_row$suppressed && is.finite(reg_row$median)) {
+    f01_share_reg <- reg_row$median
+  }
 }
 f01_member_shares <- if (f01_ready) vapply(INC_MEMBERS, f01_share_of, 0) else numeric(0)
 f01_member_shares <- f01_member_shares[is.finite(f01_member_shares)]
@@ -2952,12 +3010,17 @@ if (nrow(f01_own %||% data.frame()) == 1 && is.finite(f01_med$x) && is.finite(f0
 # the lead: the longest of two wordings that fits two lines
 f01_pct <- function(x) num(x, 1, suffix = "%")
 if (!f01_ready) {
-  f01_lead <- "Revenue, government spending and health's share of government spending have no common year, so this comparison is unavailable."
+  f01_lead <- paste(
+    "Revenue, government spending and health's share of government spending have no common",
+    "year, so this comparison is unavailable."
+  )
 } else if (nrow(f01_own) == 0) {
   f01_lead <- paste0(
     "No revenue split is available for ", fx_sent(ISO), "; health took ", f01_pct(f01_share),
     " of government spending in ", f01_year,
-    if (is.finite(f01_share_med)) paste0(", against ", AN_ADJ, " ", ADJ, " median of ", f01_pct(f01_share_med)) else "",
+    if (is.finite(
+      f01_share_med
+    )) paste0(", against ", AN_ADJ, " ", ADJ, " median of ", f01_pct(f01_share_med)) else "",
     "."
   )
 } else if (is.null(f01_where)) {
@@ -2968,12 +3031,14 @@ if (!f01_ready) {
 } else {
   wordings <- c(
     paste0(
-      "Revenue was <b>", f01_pct(f01_own$x), "</b> of GDP in ", f01_year, " against ", AN_ADJ, " ", ADJ,
+      "Revenue was <b>", f01_pct(f01_own$x), "</b> of GDP in ", f01_year, " against ", AN_ADJ, " ",
+      ADJ,
       " median of ", f01_pct(f01_med$x), ", and government spending was <b>", num(f01_own$y, 0),
       "%</b> of revenue against ", num(f01_med$y, 0), "%: ", f01_where, "."
     ),
     paste0(
-      "Revenue was <b>", f01_pct(f01_own$x), "</b> of GDP in ", f01_year, " (median ", f01_pct(f01_med$x),
+      "Revenue was <b>", f01_pct(f01_own$x), "</b> of GDP in ", f01_year, " (median ",
+      f01_pct(f01_med$x),
       ") and government spending <b>", num(f01_own$y, 0), "%</b> of revenue (median ",
       num(f01_med$y, 0), "%): ", f01_where, "."
     )
@@ -2989,15 +3054,22 @@ if (f01_ready) {
     if (is.finite(f01_share)) tibble(label = fx_name(ISO), value = f01_share, kind = "Country"),
     tibble(label = fx_name(f01_named), value = vapply(f01_named, f01_share_of, 0), kind = "Peer") |>
       filter(is.finite(value)),
-    if (is.finite(f01_share_med)) tibble(label = "Income-group median", value = f01_share_med, kind = "Median"),
-    if (is.finite(f01_share_reg)) tibble(label = "Region median", value = f01_share_reg, kind = "Median")
+    if (is.finite(
+      f01_share_med
+    )) tibble(label = "Income-group median", value = f01_share_med, kind = "Median"),
+    if (is.finite(
+      f01_share_reg
+    )) tibble(label = "Region median", value = f01_share_reg, kind = "Median")
   ) |>
     arrange(desc(value))
 }
 
 out <- c()
 if (!f01_ready) {
-  out["Message"] <- "Not available: the global data do not publish revenue, government spending and health's share of government spending for this country in one year."
+  out["Message"] <- paste(
+    "Not available: the global data do not publish revenue, government spending and health's",
+    "share of government spending for this country in one year."
+  )
 } else {
   out["Lead"] <- f01_lead
   out["Left heading"] <- paste0("Revenue and spending against revenue, ", f01_year)
@@ -3005,12 +3077,17 @@ if (!f01_ready) {
   out["Left note"] <- paste0(
     "Each dot is a country. Dashed lines: ", ADJ, " medians",
     if (is.finite(f01_med$x)) {
-      paste0(" (", f01_med$n, " of ", f01_med$N, " countries); upper left: lower revenue, spending further above median")
+      paste0(
+        " (", f01_med$n, " of ", f01_med$N,
+        " countries); upper left: lower revenue, spending further above median"
+      )
     } else {
       ""
     },
     ". Revenue = government spending (WHO) plus net lending (IMF).",
-    if (nrow(f01_own) == 0) paste0(" Revenue cannot be split from spending for ", fx_sent(ISO), ".") else ""
+    if (nrow(
+      f01_own
+    ) == 0) paste0(" Revenue cannot be split from spending for ", fx_sent(ISO), ".") else ""
   )
   out["Right heading"] <- paste0("Health, % of government spending, ", f01_year)
   for (i in seq_len(nrow(f01_rows))) {
@@ -3027,17 +3104,24 @@ if (!f01_ready) {
   out["Right note"] <- paste0(rank_text, " Region: ", REG, ".")
 }
 slide_values[[SLOT[["f01"]]]] <- out
-knitr::kable(tibble::enframe(slide_values[[SLOT[["f01"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["f01"]])
 
 # The figures: revenue against spending as a share of revenue for every country, with the
 # income-group medians dashed, and the ranking of health's share of government spending
 if (f01_ready && nrow(f01_points) > 0) {
   named_points <- filter(f01_points, iso3 %in% f01_named)
   keep <- bind_rows(f01_own, named_points)
-  x_top <- max(sort(f01_points$x)[floor((nrow(f01_points) - 1) * 0.96 + 0.5) + 1], keep$x, f01_med$x, 0, na.rm = TRUE) * 1.04
+  x_top <- max(
+    sort(f01_points$x)[floor((nrow(f01_points) - 1) * 0.96 + 0.5) + 1], keep$x, f01_med$x, 0,
+    na.rm = TRUE
+  ) * 1.04
   y_sorted <- sort(f01_points$y)
-  y_low <- min(y_sorted[floor((nrow(f01_points) - 1) * 0.03 + 0.5) + 1], keep$y, f01_med$y, na.rm = TRUE) - 4
-  y_high <- max(y_sorted[floor((nrow(f01_points) - 1) * 0.97 + 0.5) + 1], keep$y, f01_med$y, 0, na.rm = TRUE) + 4
+  y_low <- min(
+    y_sorted[floor((nrow(f01_points) - 1) * 0.03 + 0.5) + 1], keep$y, f01_med$y, na.rm = TRUE
+  ) - 4
+  y_high <- max(
+    y_sorted[floor((nrow(f01_points) - 1) * 0.97 + 0.5) + 1], keep$y, f01_med$y, 0, na.rm = TRUE
+  ) + 4
   labelled <- bind_rows(
     mutate(f01_own, label = fx_name(ISO), face = "bold"),
     mutate(named_points, label = fx_name(iso3), face = "plain")
@@ -3057,8 +3141,12 @@ if (f01_ready && nrow(f01_points) > 0) {
       x = paste0("Revenue, % of GDP, ", f01_year), y = "Spending, % of revenue"
     ) +
     theme_deck()
-  if (is.finite(f01_med$x)) p <- p + geom_vline(xintercept = f01_med$x, linetype = "dashed", colour = WB[["muted"]])
-  if (is.finite(f01_med$y)) p <- p + geom_hline(yintercept = f01_med$y, linetype = "dashed", colour = WB[["muted"]])
+  if (is.finite(
+    f01_med$x
+  )) p <- p + geom_vline(xintercept = f01_med$x, linetype = "dashed", colour = WB[["muted"]])
+  if (is.finite(
+    f01_med$y
+  )) p <- p + geom_hline(yintercept = f01_med$y, linetype = "dashed", colour = WB[["muted"]])
   print(p)
 }
 if (nrow(f01_rows) > 0) {
@@ -3066,7 +3154,9 @@ if (nrow(f01_rows) > 0) {
   ggplot(f01_rows, aes(value, label, fill = kind)) +
     geom_col(width = 0.65) +
     geom_text(aes(label = f01_pct(value)), hjust = -0.15, size = 3.5, colour = WB[["ink"]]) +
-    scale_fill_manual(values = c(Country = WB[["teal"]], Peer = WB[["mid"]], Median = WB[["grey"]])) +
+    scale_fill_manual(
+      values = c(Country = WB[["teal"]], Peer = WB[["mid"]], Median = WB[["grey"]])
+    ) +
     scale_x_continuous(expand = expansion(mult = c(0, 0.15))) +
     labs(
       title = paste0("Health, % of government spending, ", f01_year),
@@ -3168,7 +3258,7 @@ if (is.null(country_change)) {
   }
 }
 slide_values[[SLOT[["a3"]]]] <- out
-knitr::kable(tibble::enframe(slide_values[[SLOT[["a3"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["a3"]])
 
 # The figure: each part's average change against the income-group median of that part
 if (!is.null(country_change)) {
@@ -3217,7 +3307,9 @@ if (!is.null(country_change)) {
 The slide shows the health financing transition. For each year from 2000 to 2023 we split current health spending into four shares: domestic general government, out of pocket, external, and other private (the remainder, floored at zero). Four panels give the simple average of each World Bank income group's members, where a country counts in a year only when its government, out-of-pocket and external shares are all published, and a year is drawn only when at least eight members and 70% of the group report. A fifth panel draws the country's own path on the same axes, so that the country's first year, its latest year and the average of its group can be read side by side. The lead reports how the government and out-of-pocket shares moved between the first and the latest year, with the group averages when the sentence fits two lines.
 
 ```{r slide-09-financing-transition}
-P02_SOURCES <- c(gov = "Government (domestic)", oop = "Out of pocket", ext = "External", oth = "Other private")
+P02_SOURCES <- c(
+  gov = "Government (domestic)", oop = "Out of pocket", ext = "External", oth = "Other private"
+)
 P02_COLOURS <- c(gov = "#12608F", oop = "#DB5C0A", ext = "#276C3A", oth = "#c9d0d6")
 P02_FIRST <- 2000
 P02_YEARS <- P02_FIRST:MAX_YEAR
@@ -3241,21 +3333,30 @@ p02_groups <- lapply(P02_INCOME, function(key) {
     summarise(n = n(), gov = mean(gov), oop = mean(oop), ext = mean(ext), oth = mean(oth)) |>
     filter(n >= 8, n / length(members) >= 0.7)
   label <- filter(group_labels, grouping == "income", key == !!key)$label
-  list(key = key, N = length(members), label = sub("^Lower middle", "Lower-middle", sub("^Upper middle", "Upper-middle", label)),
-       series = yearly, adjective = filter(group_labels, grouping == "income", key == !!key)$adjective)
+  label <- sub("^Lower middle", "Lower-middle", sub("^Upper middle", "Upper-middle", label))
+  list(
+    key = key, N = length(members), label = label, series = yearly,
+    adjective = filter(group_labels, grouping == "income", key == !!key)$adjective
+  )
 })
 p02_own <- filter(p02_shares, iso3 == ISO) |> arrange(year)
 p02_start <- if (nrow(p02_own) > 0) p02_own[1, ] else NULL
 p02_end <- if (nrow(p02_own) > 0) p02_own[nrow(p02_own), ] else NULL
 p02_group <- Find(function(g) g$key == INC, p02_groups)
-p02_group_end <- if (!is.null(p02_group) && nrow(p02_group$series) > 0) p02_group$series[nrow(p02_group$series), ] else NULL
+p02_group_end <- NULL
+if (!is.null(p02_group) && nrow(p02_group$series) > 0) {
+  p02_group_end <- p02_group$series[nrow(p02_group$series), ]
+}
 
 p02_pc <- function(x) num(x, 0, suffix = "%")
 p02_verb <- function(a, b) if (b - a >= 2) "rose" else if (a - b >= 2) "fell" else "moved"
 # a country's short name on a chart: the sentence-name list first, then the name without its
 # bracket, and the ISO code when longer than the limit
 pu_short <- function(iso, limit = 16) {
-  chosen <- ifelse(iso %in% names(SENT_ALIAS), SENT_ALIAS[iso], plain_name(countries$name[match(iso, countries$iso3)]))
+  chosen <- ifelse(
+    iso %in% names(SENT_ALIAS), SENT_ALIAS[iso],
+    plain_name(countries$name[match(iso, countries$iso3)])
+  )
   ifelse(nchar(chosen) <= limit, chosen, iso)
 }
 
@@ -3263,7 +3364,9 @@ pu_short <- function(iso, limit = 16) {
 # the government share alone (with the out-of-pocket share when that fits)
 who <- SENT
 if (is.null(p02_end)) {
-  p02_lead <- paste0("WHO GHED does not publish the sources of ", poss(who), " current health spending.")
+  p02_lead <- paste0(
+    "WHO GHED does not publish the sources of ", poss(who), " current health spending."
+  )
 } else {
   same_year <- !is.null(p02_group_end) && p02_group_end$year == p02_end$year
   has_span <- !is.null(p02_start) && p02_start$year < p02_end$year
@@ -3275,18 +3378,21 @@ if (is.null(p02_end)) {
   gov_text <- if (has_span) {
     paste0(
       poss(SENT_CAP), " government share of current health spending ",
-      p02_verb(p02_start$gov, p02_end$gov), " from <b>", p02_pc(p02_start$gov), "</b> in ", p02_start$year,
+      p02_verb(p02_start$gov, p02_end$gov), " from <b>", p02_pc(p02_start$gov), "</b> in ",
+      p02_start$year,
       " to <b>", p02_pc(p02_end$gov), "</b> in ", p02_end$year, versus
     )
   } else {
     paste0(
-      "Government paid <b>", p02_pc(p02_end$gov), "</b> of ", poss(who), " current health spending in ",
+      "Government paid <b>", p02_pc(p02_end$gov), "</b> of ", poss(who),
+      " current health spending in ",
       p02_end$year, versus
     )
   }
   oop_text <- if (has_span) {
     paste0(
-      "; the out-of-pocket share ", p02_verb(p02_start$oop, p02_end$oop), " from <b>", p02_pc(p02_start$oop),
+      "; the out-of-pocket share ", p02_verb(p02_start$oop, p02_end$oop), " from <b>",
+      p02_pc(p02_start$oop),
       "</b> to <b>", p02_pc(p02_end$oop), "</b>"
     )
   } else {
@@ -3294,10 +3400,13 @@ if (is.null(p02_end)) {
   }
   both <- if (has_span && same_year) {
     paste0(
-      "From ", p02_start$year, " to ", p02_end$year, ", ", poss(who), " government share of current health spending ",
-      p02_verb(p02_start$gov, p02_end$gov), " from <b>", p02_pc(p02_start$gov), "</b> to <b>", p02_pc(p02_end$gov),
+      "From ", p02_start$year, " to ", p02_end$year, ", ", poss(who),
+      " government share of current health spending ",
+      p02_verb(p02_start$gov, p02_end$gov), " from <b>", p02_pc(p02_start$gov), "</b> to <b>",
+      p02_pc(p02_end$gov),
       "</b> (", ADJ, " average ", p02_pc(p02_group_end$gov), ") and out-of-pocket share ",
-      p02_verb(p02_start$oop, p02_end$oop), " from <b>", p02_pc(p02_start$oop), "</b> to <b>", p02_pc(p02_end$oop),
+      p02_verb(p02_start$oop, p02_end$oop), " from <b>", p02_pc(p02_start$oop), "</b> to <b>",
+      p02_pc(p02_end$oop),
       "</b> (average ", p02_pc(p02_group_end$oop), ")."
     )
   } else {
@@ -3313,7 +3422,8 @@ p02_says <- c()
 if (!is.null(p02_end)) {
   ext_text <- if (p02_end$ext < 1) "less than 1%" else p02_pc(p02_end$ext)
   p02_says <- c(p02_says, paste0(
-    "External financing paid ", ext_text, " of ", poss(who), " current health spending in ", p02_end$year,
+    "External financing paid ", ext_text, " of ", poss(who), " current health spending in ",
+    p02_end$year,
     if (!is.null(p02_group_end) && p02_group_end$year == p02_end$year) {
       paste0(", against an average of ", p02_pc(p02_group_end$ext), " in ", ADJ, " countries.")
     } else {
@@ -3323,12 +3433,15 @@ if (!is.null(p02_end)) {
 }
 lowest <- p02_groups[[1]]$series
 highest <- p02_groups[[4]]$series
-if (nrow(lowest) > 0 && nrow(highest) > 0 && lowest$year[nrow(lowest)] == highest$year[nrow(highest)]) {
+same_last_year <- nrow(lowest) > 0 && nrow(highest) > 0 &&
+  lowest$year[nrow(lowest)] == highest$year[nrow(highest)]
+if (same_last_year) {
   lo <- lowest[nrow(lowest), ]
   hi <- highest[nrow(highest), ]
   p02_says <- c(p02_says, paste0(
     "In ", lo$year, ", average government shares range from ", p02_pc(lo$gov), " in low-income to ",
-    p02_pc(hi$gov), " in high-income countries; out-of-pocket shares range from ", p02_pc(lo$oop), " to ",
+    p02_pc(hi$gov), " in high-income countries; out-of-pocket shares range from ", p02_pc(lo$oop),
+    " to ",
     p02_pc(hi$oop), "."
   ))
 }
@@ -3349,7 +3462,9 @@ for (g in p02_groups) {
     paste(g$N, "countries")
   }
   if (nrow(g$series) > 0) {
-    out[paste(g$label, "labels")] <- paste(p02_band_labels(g$series[nrow(g$series), ]), collapse = " ")
+    out[paste(
+      g$label, "labels"
+    )] <- paste(p02_band_labels(g$series[nrow(g$series), ]), collapse = " ")
   } else {
     out[paste(g$label, "labels")] <- "Not available"
   }
@@ -3364,13 +3479,15 @@ if (!is.null(p02_end)) {
 }
 out["Legend"] <- paste(P02_SOURCES, collapse = " ")
 out["Footnote"] <- paste0(
-  "Current health spending by source, ", P02_FIRST, " to ", MAX_YEAR, ". Income groups: simple average across members (",
+  "Current health spending by source, ", P02_FIRST, " to ", MAX_YEAR,
+  ". Income groups: simple average across members (",
   paste(vapply(p02_groups, function(g) g$N, 0), collapse = ", "),
-  " countries), using one classification for every year. Other private: voluntary insurance, enterprises and other domestic private sources."
+  " countries), using one classification for every year. Other private: voluntary insurance,",
+  " enterprises and other domestic private sources."
 )
 for (i in seq_along(p02_says)) out[paste("Sentence", i)] <- p02_says[i]
 slide_values[[SLOT[["p02"]]]] <- out
-knitr::kable(tibble::enframe(slide_values[[SLOT[["p02"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["p02"]])
 
 # The figure: the four shares as stacked areas, one panel per income group and one for the
 # country's own path; the first group counted gives the bottom band
@@ -3380,15 +3497,23 @@ p02_plot_data <- bind_rows(
 ) |>
   pivot_longer(all_of(c("gov", "oop", "ext", "oth")), names_to = "source", values_to = "share") |>
   mutate(
-    panel = factor(panel, levels = c(vapply(p02_groups, function(g) g$label, ""), paste(pu_short(ISO, 18), "(own path)"))),
+    panel = factor(
+      panel,
+      levels = c(
+        vapply(p02_groups, function(g) g$label, ""), paste(pu_short(ISO, 18), "(own path)")
+      )
+    ),
     source = factor(source, levels = c("oth", "ext", "oop", "gov"))
   )
 ggplot(p02_plot_data, aes(year, share, fill = source)) +
   geom_area(position = "stack") +
   facet_wrap(~panel, nrow = 1) +
-  scale_fill_manual(values = P02_COLOURS, labels = P02_SOURCES, breaks = c("gov", "oop", "ext", "oth")) +
+  scale_fill_manual(
+    values = P02_COLOURS, labels = P02_SOURCES, breaks = c("gov", "oop", "ext", "oth")
+  ) +
   scale_x_continuous(breaks = c(2000, 2010, 2020)) +
-  scale_y_continuous(limits = c(0, 100), expand = expansion(mult = c(0, 0))) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0))) +
+  coord_cartesian(ylim = c(0, 100)) +
   labs(
     title = paste0("Current health spending by source, ", P02_FIRST, " to ", MAX_YEAR),
     subtitle = "Average of each income group's members, and the country's own path",
@@ -3408,7 +3533,9 @@ Two earlier results feed this slide: the passive path of government health spend
 ```{r slide-10-external-financing}
 F06_END <- 2030 # the last projection year
 F06_EXT_FALL <- 0.2 # external financing falls by 20% by the last year
-F06_SERIES <- c(gov = "Domestic government", ext = "External", oop = "Out of pocket", oth = "Other private")
+F06_SERIES <- c(
+  gov = "Domestic government", ext = "External", oop = "Out of pocket", oth = "Other private"
+)
 F06_COLOURS <- c(gov = WB[["dark"]], ext = "#7ab800", oop = WB[["rust"]], oth = WB[["faint"]])
 
 # 1. The passive path of government health spending per person, every year from the base year:
@@ -3423,10 +3550,22 @@ if (is.finite(f06_base)) {
   weo_c <- filter(imf_weo, iso3 == ISO)
   weo_at <- function(column, year) weo_c[[column]][match(year, weo_c$year)]
   full_series <- function(column) {
-    nrow(weo_c) > 0 && all(is.finite(weo_at(column, c(f06_base, horizon_years))) & weo_at(column, c(f06_base, horizon_years)) > 0)
+    nrow(
+      weo_c
+    ) > 0 && all(
+      is.finite(
+        weo_at(column, c(f06_base, horizon_years))
+      ) & weo_at(column, c(f06_base, horizon_years)) > 0
+    )
   }
   past_growth <- if (is.null(TR$dec)) NA_real_ else TR$dec[["income"]]
-  growth_source <- if (full_series("gdp_pc_real")) "weo" else if (is.finite(past_growth)) "past" else "none"
+  growth_source <- if (full_series("gdp_pc_real")) {
+    "weo"
+  } else if (is.finite(past_growth)) {
+    "past"
+  } else {
+    "none"
+  }
   budget_source <- if (full_series("expenditure")) "weo" else "held"
   f06_yearly <- tibble(year = f06_base:(start + 5)) |>
     rowwise() |>
@@ -3436,7 +3575,9 @@ if (is.finite(f06_base)) {
         past = exp(past_growth / 100 * (year - f06_base)),
         none = 1
       ),
-      e = if (budget_source == "weo") ID$gge_gdp * weo_at("expenditure", year) / weo_at("expenditure", f06_base) else ID$gge_gdp,
+      e = if (budget_source == "weo") ID$gge_gdp * weo_at(
+        "expenditure", year
+      ) / weo_at("expenditure", f06_base) else ID$gge_gdp,
       weo_ok = (growth_source != "weo" || is.finite(weo_at("gdp_pc_real", year))) &&
         (budget_source != "weo" || is.finite(weo_at("expenditure", year))),
       ok = is.finite(g) && is.finite(e) && g > 0 && e > 0 && weo_ok,
@@ -3452,7 +3593,10 @@ if (is.finite(f06_base)) {
 f06_el <- list(ready = FALSE)
 if (is.finite(f06_base)) {
   el_points <- own_fin |>
-    filter(year >= 2000, year <= f06_base, is.finite(che_usd2023_pc), is.finite(che_gdp), che_usd2023_pc > 0, che_gdp > 0) |>
+    filter(
+      year >= 2000, year <= f06_base, is.finite(che_usd2023_pc), is.finite(che_gdp),
+      che_usd2023_pc > 0, che_gdp > 0
+    ) |>
     transmute(year, che = che_usd2023_pc, gdp = che_usd2023_pc * 100 / che_gdp)
   if (nrow(el_points) >= 8 && var(log(el_points$gdp)) > 0) {
     f06_el <- list(ready = TRUE, b = unname(coef(lm(log(che) ~ log(gdp), data = el_points))[2]))
@@ -3481,7 +3625,13 @@ if (is.finite(f06_base) && !is.null(f06_che_path)) {
     population <- function(year) {
       w <- pop_at(year)
       w0 <- pop_at(f06_base)
-      if (is.finite(pop0) && is.finite(w) && is.finite(w0) && w0 > 0) pop0 * (w / w0) else if (is.finite(pop0)) pop0 else w
+      if (is.finite(pop0) && is.finite(w) && is.finite(w0) && w0 > 0) {
+        pop0 * (w / w0)
+      } else if (is.finite(pop0)) {
+        pop0
+      } else {
+        w
+      }
     }
     che_of <- setNames(f06_che_path$che, f06_che_path$year)
     ghe_of <- setNames(f06_yearly$ghe, f06_yearly$year)
@@ -3496,7 +3646,11 @@ if (is.finite(f06_base) && !is.null(f06_che_path)) {
       }
       fall <- F06_EXT_FALL * (y - f06_base) / (F06_END - f06_base)
       p_y <- population(y)
-      ext_pc <- if (is.finite(ext_total0) && is.finite(p_y) && p_y > 0) ext_total0 * (1 - fall) / p_y else ext0 * (1 - fall)
+      ext_pc <- if (is.finite(ext_total0) && is.finite(p_y) && p_y > 0) {
+        ext_total0 * (1 - fall) / p_y
+      } else {
+        ext0 * (1 - fall)
+      }
       private <- c_y - g_y - ext_pc
       total <- c_y
       clamped <- private < 0
@@ -3541,7 +3695,10 @@ f06_total <- function(amount, lcu) {
     return(paste0(sign_text, fmt_money(size)))
   }
   text <- if (size >= 1e9) {
-    paste0("US$", num(usd_sig(size, 3) / 1e9, ifelse(size >= 1e11, 0, ifelse(size >= 1e10, 1, 2))), NB, "billion")
+    paste0(
+      "US$", num(usd_sig(size, 3) / 1e9, ifelse(size >= 1e11, 0, ifelse(size >= 1e10, 1, 2))), NB,
+      "billion"
+    )
   } else if (size >= 1e6) {
     paste0("US$", num(usd_sig(size, 3) / 1e6, ifelse(size >= 1e8, 0, 1)), NB, "million")
   } else {
@@ -3560,7 +3717,10 @@ for (version in versions) {
       "A projection of current health spending or the government budget is unavailable for ",
       fx_sent(ISO), "; the composition through ", F06_END, " cannot be shown."
     )
-    out["Message"] <- "Not available: the projection of current health spending or of the government budget is not available for this country."
+    out["Message"] <- paste(
+      "Not available: the projection of current health spending or of the government budget is",
+      "not available for this country."
+    )
     F06[[version]] <- list(values = out)
     next
   }
@@ -3569,19 +3729,26 @@ for (version in versions) {
   pc1 <- function(x) num(x, 1, suffix = "%")
   wordings <- c(
     paste0(
-      "With external financing 20% lower by ", z$year, ", shares of current health spending move: external from <b>",
-      pc1(a$pct_ext), "</b> to <b>", pc1(z$pct_ext), "</b>, government from ", pc1(a$pct_gov), " to ",
-      pc1(z$pct_gov), " and out of pocket from <b>", pc1(a$pct_oop), "</b> to <b>", pc1(z$pct_oop), "</b>."
+      "With external financing 20% lower by ", z$year,
+      ", shares of current health spending move: external from <b>",
+      pc1(a$pct_ext), "</b> to <b>", pc1(z$pct_ext), "</b>, government from ", pc1(a$pct_gov),
+      " to ",
+      pc1(z$pct_gov), " and out of pocket from <b>", pc1(a$pct_oop), "</b> to <b>", pc1(z$pct_oop),
+      "</b>."
     ),
     paste0(
-      "With external financing 20% lower by ", z$year, ", the external financing share falls from <b>",
-      pc1(a$pct_ext), "</b> to <b>", pc1(z$pct_ext), "</b> of current health spending, and the out-of-pocket share ",
+      "With external financing 20% lower by ", z$year,
+      ", the external financing share falls from <b>",
+      pc1(a$pct_ext), "</b> to <b>", pc1(z$pct_ext),
+      "</b> of current health spending, and the out-of-pocket share ",
       ifelse(z$pct_oop >= a$pct_oop, "rises", "moves"), " from <b>", pc1(a$pct_oop), "</b> to <b>",
       pc1(z$pct_oop), "</b>."
     )
   )
   out["Lead"] <- gsub("<[^>]+>", "", Find(lead_fits_two, wordings) %||% wordings[2])
-  out["Chart heading"] <- paste0("Current health spending by source, % of the total, ", a$year, " to ", F06_END)
+  out["Chart heading"] <- paste0(
+    "Current health spending by source, % of the total, ", a$year, " to ", F06_END
+  )
   out["Legend"] <- paste(F06_SERIES, collapse = " ")
   # the labels of the stacked columns: a band is labelled when it is at least 7.5% tall (the
   # deck's 26 px of a 346 px plot, and at least 6%), in the order government, external, out of
@@ -3594,18 +3761,23 @@ for (version in versions) {
   out["Axis title"] <- "% of current health spending"
   out["Figure note"] <- paste0(
     a$year, ": WHO GHED shares; later years: projected, external falling 20% by ", F06_END, ". ",
-    if (lcu) paste0("Constant ", BASE, " ", CUR_NAME, " (", RATE_TEXT, " in ", BASE, ", WHO GHED).") else "US$ at base-year prices.",
+    if (lcu) paste0(
+      "Constant ", BASE, " ", CUR_NAME, " (", RATE_TEXT, " in ", BASE, ", WHO GHED)."
+    ) else "US$ at base-year prices.",
     if (!lcu && !is.null(FALLBACK_NOTE) && version == "main") paste0(" ", FALLBACK_NOTE) else ""
   )
   if (f06$pop_ok) {
     out["Sentence, external"] <- paste0(
-      "External financing falls from ", f06_total(f06_to_money(a$ext_total, lcu), lcu), " in ", a$year, " to ",
+      "External financing falls from ", f06_total(f06_to_money(a$ext_total, lcu), lcu), " in ",
+      a$year, " to ",
       f06_total(f06_to_money(z$ext_total, lcu), lcu), " in ", z$year, ", about ",
-      f06_total(f06_to_money(a$ext_total - z$ext_total, lcu), lcu), " a year less than at the start."
+      f06_total(f06_to_money(a$ext_total - z$ext_total, lcu), lcu),
+      " a year less than at the start."
     )
   } else {
     out["Sentence, external"] <- paste0(
-      "External financing per person falls from ", f06_pp(f06_to_money(a$ext, lcu), lcu), " in ", a$year,
+      "External financing per person falls from ", f06_pp(f06_to_money(a$ext, lcu), lcu), " in ",
+      a$year,
       " to ", f06_pp(f06_to_money(z$ext, lcu), lcu), " in ", z$year, "."
     )
   }
@@ -3613,27 +3785,33 @@ for (version in versions) {
   d_oop <- z$oop - a$oop
   out["Sentence, per person"] <- paste0(
     "Per person, government health spending ", ifelse(d_gov >= 0, "adds", "loses"), " ",
-    f06_pp(f06_to_money(abs(d_gov), lcu), lcu), " by ", z$year, " in the passive scenario, while out-of-pocket spending ",
+    f06_pp(f06_to_money(abs(d_gov), lcu), lcu), " by ", z$year,
+    " in the passive scenario, while out-of-pocket spending ",
     ifelse(d_oop >= 0, "adds", "loses"), " ", f06_pp(f06_to_money(abs(d_oop), lcu), lcu), "."
   )
   F06[[version]] <- list(values = out)
 }
 slide_values[[SLOT[["f06"]]]] <- F06$main$values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["f06"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["f06"]])
 
 # The figure: the shares of current health spending by source, year by year to 2030
 if (f06$ready) {
   f06_long <- f06$rows |>
     select(year, starts_with("pct_")) |>
-    pivot_longer(starts_with("pct_"), names_to = "source", names_prefix = "pct_", values_to = "share") |>
+    pivot_longer(
+      starts_with("pct_"), names_to = "source", names_prefix = "pct_", values_to = "share"
+    ) |>
     mutate(source = factor(source, levels = c("oth", "oop", "ext", "gov")))
   ggplot(f06_long, aes(factor(year), share, fill = source)) +
     geom_col(width = 0.7) +
-    scale_fill_manual(values = F06_COLOURS, labels = F06_SERIES, breaks = c("gov", "ext", "oop", "oth")) +
-    scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 20), expand = expansion(mult = c(0, 0))) +
+    scale_fill_manual(
+      values = F06_COLOURS, labels = F06_SERIES, breaks = c("gov", "ext", "oop", "oth")
+    ) +
+    scale_y_continuous(breaks = seq(0, 100, 20), expand = expansion(mult = c(0, 0))) +
+    coord_cartesian(ylim = c(0, 100)) +
     labs(
       title = paste0("Current health spending by source, ", f06_base, " to ", F06_END),
-      subtitle = "Shares of the total; later years projected, external financing falling 20% by 2030",
+      subtitle = "Shares of the total; later years projected, external falling 20% by 2030",
       x = NULL, y = "% of current health spending"
     ) +
     theme_deck()
@@ -3762,7 +3940,7 @@ if (group_counts[["n"]] > 0) {
   )
 }
 slide_values[[SLOT[["a1"]]]] <- out
-knitr::kable(tibble::enframe(slide_values[[SLOT[["a1"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["a1"]])
 
 # The figure: every country's health score against its protection score, with the -0.5 lines
 if (nrow(gap_fit$points) > 0) {
@@ -3907,7 +4085,9 @@ for (version in versions) {
         " of ", group$N, " countries", survey_years, ")"
       )
     } else {
-      out["Group median"] <- paste0("report surveys for a group median (", group$n, " of ", group$N, ")")
+      out["Group median"] <- paste0(
+        "report surveys for a group median (", group$n, " of ", group$N, ")"
+      )
     }
 
     # The two published parts of the hardship, shown only where the WHO publishes both for the
@@ -3917,9 +4097,12 @@ for (version in versions) {
       is.finite(parts$large) && is.finite(parts$total) &&
       abs(parts$total - own$value) <= 0.05 && abs(parts$impov + parts$large - parts$total) <= 0.05
     if (has_parts) {
-      out["Parts, total"] <- paste0("Of the ", num(parts$total, 1, suffix = "%"), " in ", own$year, ":")
+      out["Parts, total"] <- paste0(
+        "Of the ", num(parts$total, 1, suffix = "%"), " in ", own$year, ":"
+      )
       out["Parts, impoverishing"] <- paste0(
-        num(parts$impov, 1, suffix = "%"), " were pushed into, or further into, poverty by health costs"
+        num(parts$impov, 1, suffix = "%"),
+        " were pushed into, or further into, poverty by health costs"
       )
       out["Parts, large spending"] <- paste0(
         num(parts$large, 1, suffix = "%"),
@@ -3934,7 +4117,10 @@ for (version in versions) {
     age_text <- if (survey_age <= 0) {
       paste0("from ", own$year)
     } else {
-      paste0("from ", own$year, ", ", survey_age, " ", ifelse(survey_age == 1, "year", "years"), " before ", MAX_YEAR)
+      paste0(
+        "from ", own$year, ", ", survey_age, " ", ifelse(survey_age == 1, "year", "years"),
+        " before ", MAX_YEAR
+      )
     }
     out["Survey age"] <- paste0(
       "The latest survey is ", age_text, ifelse(survey_age >= 5, "; newer data may differ", ""), "."
@@ -4045,7 +4231,7 @@ if (NO_PPP_6) {
   )
 }
 slide_values[[SLOT[["q02"]]]] <- values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["q02"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["q02"]])
 if (!is.null(SLIDE6$main$plot)) print(SLIDE6$main$plot)
 ```
 
@@ -4059,11 +4245,13 @@ The slide sets the UHC service coverage index (higher is better) against financi
 P03_FROM <- 2000 # surveys since 2000, as on slide 12
 
 # every survey of every country paired with the coverage index of its year
-p03_pairs <- inner_join(
-  outc |> filter(id == "hardship", is.finite(value), year >= P03_FROM, year <= MAX_YEAR) |> select(iso3, year, y = value),
-  outc |> filter(id == "uhc", is.finite(value), year >= P03_FROM, year <= MAX_YEAR) |> select(iso3, year, x = value),
-  by = c("iso3", "year")
-) |>
+p03_surveys_all <- outc |>
+  filter(id == "hardship", is.finite(value), year >= P03_FROM, year <= MAX_YEAR) |>
+  select(iso3, year, y = value)
+p03_coverage_all <- outc |>
+  filter(id == "uhc", is.finite(value), year >= P03_FROM, year <= MAX_YEAR) |>
+  select(iso3, year, x = value)
+p03_pairs <- inner_join(p03_surveys_all, p03_coverage_all, by = c("iso3", "year")) |>
   arrange(iso3, year)
 p03_last <- p03_pairs |>
   group_by(iso3) |>
@@ -4089,11 +4277,16 @@ p03_median <- function(group) {
 }
 p03_region <- p03_median(AG_REGION)
 p03_income <- p03_median(AG_INCOME)
-p03_better <- if (!is.null(p03_own)) filter(p03_peers, x > p03_own$x, y < p03_own$y) else p03_peers[0, ]
+p03_better <- if (!is.null(
+  p03_own
+)) filter(p03_peers, x > p03_own$x, y < p03_own$y) else p03_peers[0, ]
 p03_uhc_latest <- outc |>
   filter(iso3 == ISO, id == "uhc", is.finite(value), year >= P03_FROM, year <= MAX_YEAR) |>
   slice_max(year, n = 1)
-p03_surveys <- sum(outc$iso3 == ISO & outc$id == "hardship" & is.finite(outc$value) & outc$year >= P03_FROM & outc$year <= MAX_YEAR)
+p03_surveys <- sum(
+  outc$iso3 == ISO & outc$id == "hardship" & is.finite(outc$value) &
+    outc$year >= P03_FROM & outc$year <= MAX_YEAR
+)
 
 p03_n0 <- function(x) num(x, 0)
 p03_p1 <- function(x) num(x, 1, suffix = "%")
@@ -4108,7 +4301,12 @@ if (is.null(p03_own)) {
   } else {
     paste0(
       "No household survey of financial hardship is published for ", SENT,
-      if (nrow(p03_uhc_latest) > 0) paste0("; the UHC service coverage index was <b>", p03_n0(p03_uhc_latest$value), "</b> in ", p03_uhc_latest$year) else "",
+      if (nrow(
+        p03_uhc_latest
+      ) > 0) paste0(
+        "; the UHC service coverage index was <b>", p03_n0(p03_uhc_latest$value), "</b> in ",
+        p03_uhc_latest$year
+      ) else "",
       "."
     )
   }
@@ -4132,15 +4330,25 @@ medians_text <- function(m) {
   if (is.finite(m$x) && is.finite(m$y)) paste(p03_n0(m$x), "and", p03_p1(m$y))
 }
 parts <- c()
-if (!is.null(medians_text(p03_region))) parts <- c(parts, paste(p03_region$label, medians_text(p03_region)))
-if (!is.null(medians_text(p03_income))) parts <- c(parts, paste(paste0(ADJ, " countries"), medians_text(p03_income)))
+if (!is.null(
+  medians_text(p03_region)
+)) parts <- c(parts, paste(p03_region$label, medians_text(p03_region)))
+if (!is.null(
+  medians_text(p03_income)
+)) parts <- c(parts, paste(paste0(ADJ, " countries"), medians_text(p03_income)))
 if (length(parts) > 0) {
-  p03_says <- c(p03_says, paste0("Medians of coverage and hardship: ", paste(parts, collapse = "; "), "."))
+  p03_says <- c(
+    p03_says, paste0("Medians of coverage and hardship: ", paste(parts, collapse = "; "), ".")
+  )
 }
 if (!is.null(p03_own) && nrow(p03_path) > 1) {
   f <- p03_path[1, ]
-  coverage_move <- if (p03_own$x - f$x >= 1) "rose" else if (f$x - p03_own$x >= 1) "fell" else "held"
-  hardship_move <- if (p03_own$y - f$y >= 0.5) "rose" else if (f$y - p03_own$y >= 0.5) "fell" else "held"
+  coverage_move <- case_when(
+    p03_own$x - f$x >= 1 ~ "rose", f$x - p03_own$x >= 1 ~ "fell", TRUE ~ "held"
+  )
+  hardship_move <- case_when(
+    p03_own$y - f$y >= 0.5 ~ "rose", f$y - p03_own$y >= 0.5 ~ "fell", TRUE ~ "held"
+  )
   coverage_text <- if (coverage_move == "held") {
     paste0("coverage held at about ", p03_n0(p03_own$x))
   } else {
@@ -4151,16 +4359,24 @@ if (!is.null(p03_own) && nrow(p03_path) > 1) {
   } else {
     paste0("hardship ", hardship_move, " from ", p03_p1(f$y), " to ", p03_p1(p03_own$y))
   }
-  p03_says <- c(p03_says, paste0("From ", f$year, " to ", p03_own$year, ", ", coverage_text, " and ", hardship_text, "."))
+  p03_says <- c(
+    p03_says,
+    paste0("From ", f$year, " to ", p03_own$year, ", ", coverage_text, " and ", hardship_text, ".")
+  )
 }
 if (!is.null(p03_own) && nrow(p03_uhc_latest) > 0 && p03_uhc_latest$year > p03_own$year) {
   gap_years <- p03_uhc_latest$year - p03_own$year
   p03_says <- c(p03_says, paste0(
     "The coverage index was ", p03_n0(p03_uhc_latest$value), " in ", p03_uhc_latest$year,
-    "; the latest hardship survey is from ", p03_own$year, ", ", gap_years, " ", ifelse(gap_years == 1, "year", "years"), " earlier."
+    "; the latest hardship survey is from ", p03_own$year, ", ", gap_years, " ",
+    ifelse(gap_years == 1, "year", "years"), " earlier."
   ))
 }
-if (is.null(p03_own) && nrow(p03_peers) == 0) p03_says <- c(p03_says, "Too few peers have a survey to draw the comparison.")
+if (is.null(
+  p03_own
+) && nrow(
+  p03_peers
+) == 0) p03_says <- c(p03_says, "Too few peers have a survey to draw the comparison.")
 p03_says <- head(p03_says, 3)
 
 out <- c(Lead = p03_lead)
@@ -4172,7 +4388,8 @@ out["Legend, region"] <- AG_REGION$label
 out["Legend, income"] <- paste("Other", ADJ, "countries")
 out["Footnote"] <- paste0(
   "Each dot shows a peer country's latest hardship survey (", P03_FROM, " to ", MAX_YEAR,
-  ") and UHC service coverage index for the same year; ", poss(SENT), " earlier surveys are joined to the latest survey. ",
+  ") and UHC service coverage index for the same year; ", poss(SENT),
+  " earlier surveys are joined to the latest survey. ",
   "Diamonds: group medians. Labels: ISO country codes, where they fit."
 )
 for (i in seq_along(p03_says)) out[paste("Sentence", i)] <- p03_says[i]
@@ -4182,14 +4399,16 @@ out["Source"] <- paste(
   "latest survey per country."
 )
 slide_values[[SLOT[["p03"]]]] <- out
-knitr::kable(tibble::enframe(slide_values[[SLOT[["p03"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["p03"]])
 
 # The figure: every peer at its latest survey, the group medians as diamonds, and the country's
 # path from its first survey to its latest. We label the 14 peers nearest the country, those of
 # its region first, with their ISO codes.
 if (nrow(p03_peers) > 0 || nrow(p03_path) > 0) {
   nearest <- if (!is.null(p03_own)) {
-    p03_peers |> arrange(desc(region), sqrt((x - p03_own$x)^2 + ((y - p03_own$y) * 1.5)^2)) |> head(14)
+    p03_peers |>
+      arrange(desc(region), sqrt((x - p03_own$x)^2 + ((y - p03_own$y) * 1.5)^2)) |>
+      head(14)
   } else {
     head(p03_peers, 14)
   }
@@ -4200,12 +4419,17 @@ if (nrow(p03_peers) > 0 || nrow(p03_path) > 0) {
     filter(is.finite(x), is.finite(y))
   p <- ggplot(p03_peers, aes(x, y)) +
     geom_point(aes(colour = region), size = 2.2) +
-    scale_colour_manual(values = c(`TRUE` = WB[["muted"]], `FALSE` = WB[["faint"]]), guide = "none") +
+    scale_colour_manual(
+      values = c(`TRUE` = WB[["muted"]], `FALSE` = WB[["faint"]]), guide = "none"
+    ) +
     geom_text_repel(
       data = nearest, aes(label = iso3), family = "Open Sans", size = 3, colour = WB[["muted"]],
       min.segment.length = 0, max.overlaps = Inf, seed = 1
     ) +
-    geom_point(data = medians, aes(shape = kind), size = 4.5, colour = WB[["ink"]], fill = WB[["ink"]], show.legend = TRUE) +
+    geom_point(
+      data = medians, aes(shape = kind), size = 4.5, colour = WB[["ink"]], fill = WB[["ink"]],
+      show.legend = TRUE
+    ) +
     scale_shape_manual(values = c(`Region median` = 23, `Income median` = 5)) +
     scale_x_continuous(limits = c(NA, 100)) +
     scale_y_continuous(limits = c(0, NA)) +
@@ -4217,16 +4441,22 @@ if (nrow(p03_peers) > 0 || nrow(p03_path) > 0) {
     ) +
     theme_deck()
   if (nrow(p03_path) > 0) {
+    if (nrow(
+      p03_path
+    ) > 1) p <- p + geom_path(data = p03_path, colour = WB[["teal"]], linewidth = 0.9)
     p <- p +
-      geom_path(data = p03_path, colour = WB[["teal"]], linewidth = 0.9) +
-      geom_point(data = p03_path[-nrow(p03_path), ], shape = 21, fill = "white", colour = WB[["teal"]], size = 3) +
+      geom_point(
+        data = p03_path[-nrow(p03_path), ], shape = 21, fill = "white", colour = WB[["teal"]],
+        size = 3
+      ) +
       geom_point(data = p03_own, colour = WB[["teal"]], size = 4.5) +
       geom_text_repel(
         data = bind_rows(
           mutate(p03_own, label = paste0(pu_short(ISO, 18), ", ", year), face = "bold"),
           if (nrow(p03_path) > 1) mutate(p03_path[1, ], label = as.character(year), face = "plain")
         ),
-        aes(label = label, fontface = face), family = "Open Sans", size = 3.4, colour = WB[["dark"]],
+        aes(label = label, fontface = face), family = "Open Sans", size = 3.4,
+        colour = WB[["dark"]],
         box.padding = 0.6, min.segment.length = 0, max.overlaps = Inf, seed = 1
       )
   }
@@ -4339,7 +4569,7 @@ if (!is.null(FALLBACK_NOTE)) {
   out["Currency note"] <- FALLBACK_NOTE
 }
 slide_values[[SLOT[["q03"]]]] <- out
-knitr::kable(tibble::enframe(slide_values[[SLOT[["q03"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["q03"]])
 
 # Four panels: the country and the income-group median, year by year
 titles <- c(
@@ -4639,12 +4869,14 @@ pooling_values <- setNames(out, paste("Pooling:", names(out)))
 # (the merged slide leaves out the side sentence on the service furthest below its median
 # that the US$ annex copy keeps)
 chart_values <- SLIDE8$main$values
-chart_values <- chart_values[!names(chart_values) %in% c("Furthest below the median", "Services below the median")]
+chart_values <- chart_values[!names(
+  chart_values
+) %in% c("Furthest below the median", "Services below the median")]
 slide_values[[SLOT[["bp01"]]]] <- c(chart_values, pooling_values)
 if (SVC$ready && !is.null(FALLBACK_NOTE)) {
   slide_values[[SLOT[["bp01"]]]]["Currency note"] <- FALLBACK_NOTE
 }
-knitr::kable(tibble::enframe(slide_values[[SLOT[["bp01"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["bp01"]])
 
 if (POOL$ready) {
   # each scheme: the country (dot), the median (tick) and the middle half of the group (grey bar)
@@ -6058,7 +6290,7 @@ if (!is.null(SLIDE5$main$plot) && !is.null(FALLBACK_NOTE)) {
   values["Currency note"] <- FALLBACK_NOTE
 }
 slide_values[[SLOT[["q01"]]]] <- values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["q01"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["q01"]])
 if (!is.null(SLIDE5$main$plot)) print(SLIDE5$main$plot)
 ```
 
@@ -6074,7 +6306,7 @@ if (!LCU_MAIN) {
 }
 if (LCU_MAIN) {
   slide_values[[SLOT[["q09_usd"]]]] <- SLIDE3$annex$values
-  knitr::kable(tibble::enframe(slide_values[[SLOT[["q09_usd"]]]], name = "What the slide prints", value = "Value"))
+  show_values(SLOT[["q09_usd"]])
 }
 if (LCU_MAIN && !is.null(SLIDE3$annex$plot)) print(SLIDE3$annex$plot)
 ```
@@ -6084,14 +6316,14 @@ if (LCU_MAIN && !is.null(SLIDE3$annex$plot)) print(SLIDE3$annex$plot)
 The health outcomes benchmark of annex slide 39 is re-estimated using expenditure in current US dollars at market exchange rates. The reference period and statistical specification remain unchanged. Differences in international price levels and exchange rates may alter country positions, the fitted relationship, the relative performance gap, and the set of closest comparators.
 
 ```{r slide-26-annex-a2-health-usd}
-# We built this copy with slide 39 (annex A15), in US$; a country without local currency has no annex
-# copy, because its main slides are already in US$
+# We built this copy with slide 39 (annex A15), in US$; a country without local currency has no
+# annex copy, because its main slides are already in US$
 if (!LCU_MAIN) {
   cat("No annex copy: the main slides of", SHORT, "are already in US$.\n")
 }
 if (LCU_MAIN) {
   slide_values[[SLOT[["q01_usd"]]]] <- SLIDE5$annex$values
-  knitr::kable(tibble::enframe(slide_values[[SLOT[["q01_usd"]]]], name = "What the slide prints", value = "Value"))
+  show_values(SLOT[["q01_usd"]])
 }
 if (LCU_MAIN && !is.null(SLIDE5$annex$plot)) print(SLIDE5$annex$plot)
 ```
@@ -6108,7 +6340,7 @@ if (!LCU_MAIN) {
 }
 if (LCU_MAIN) {
   slide_values[[SLOT[["q02_usd"]]]] <- SLIDE6$annex$values
-  knitr::kable(tibble::enframe(slide_values[[SLOT[["q02_usd"]]]], name = "What the slide prints", value = "Value"))
+  show_values(SLOT[["q02_usd"]])
 }
 if (LCU_MAIN && !is.null(SLIDE6$annex$plot)) print(SLIDE6$annex$plot)
 ```
@@ -6125,7 +6357,7 @@ if (!LCU_MAIN) {
 }
 if (LCU_MAIN) {
   slide_values[[SLOT[["q04_usd"]]]] <- SLIDE8$annex$values
-  knitr::kable(tibble::enframe(slide_values[[SLOT[["q04_usd"]]]], name = "What the slide prints", value = "Value"))
+  show_values(SLOT[["q04_usd"]])
 }
 if (LCU_MAIN && !is.null(SLIDE8$annex$plot)) print(SLIDE8$annex$plot)
 ```
@@ -6142,7 +6374,7 @@ if (!LCU_MAIN) {
 }
 if (LCU_MAIN) {
   slide_values[[SLOT[["f06_usd"]]]] <- F06$annex$values
-  knitr::kable(tibble::enframe(slide_values[[SLOT[["f06_usd"]]]], name = "What the slide prints", value = "Value"))
+  show_values(SLOT[["f06_usd"]])
 }
 ```
 
@@ -6204,27 +6436,39 @@ OC_SPECS <- list(
     title = "Maternal mortality and health spending", kind = "annual", dec = 0, pct = FALSE,
     lead = "per 100,000 live births", noun = "maternal mortality", log = TRUE, fit_log = TRUE,
     axis = "Maternal deaths per 100,000 births (log scale)",
-    say = "UN inter-agency estimates model maternal mortality where death registration is incomplete.",
+    say = paste(
+      "UN inter-agency estimates model maternal mortality where death registration is",
+      "incomplete."
+    ),
     src = "maternal mortality ratio (UN Maternal Mortality Estimation Inter-agency Group)"
   ),
   tb = list(
     title = "Tuberculosis and health spending", kind = "annual", dec = 0, pct = FALSE,
     lead = "per 100,000 people", noun = "tuberculosis incidence", log = TRUE, fit_log = TRUE,
     axis = "New tuberculosis cases per 100,000 people (log scale)",
-    say = "WHO estimates tuberculosis incidence, including new and relapse cases that are never diagnosed or notified.",
+    say = paste(
+      "WHO estimates tuberculosis incidence, including new and relapse cases that are never",
+      "diagnosed or notified."
+    ),
     src = "tuberculosis incidence (WHO Global Tuberculosis Programme)"
   ),
   stunting = list(
     title = "Child stunting and health spending", kind = "survey", dec = 1, pct = TRUE,
     lead = "", noun = "child stunting", lower = "child stunting", log = FALSE, fit_log = TRUE,
     axis = "Children under five who are stunted, %", say = NULL,
-    src = "child stunting (UNICEF, WHO and World Bank Joint Child Malnutrition Estimates, country surveys)"
+    src = paste(
+      "child stunting (UNICEF, WHO and World Bank Joint Child Malnutrition Estimates, country",
+      "surveys)"
+    )
   ),
   u5 = list(
     title = "Under-five mortality and health spending", kind = "annual", dec = 1, pct = FALSE,
     lead = "per 1,000 live births", noun = "under-five mortality", log = TRUE, fit_log = TRUE,
     axis = "Under-five deaths per 1,000 births (log scale)",
-    say = "UN inter-agency estimates model under-five mortality from surveys and death registration.",
+    say = paste(
+      "UN inter-agency estimates model under-five mortality from surveys and death",
+      "registration."
+    ),
     src = "under-five mortality (UN Inter-agency Group for Child Mortality Estimation)"
   )
 )
@@ -6248,11 +6492,11 @@ oc_values <- outc |>
 
 # the least-squares line of one measure in one year (the outcome, on its natural log for the
 # rates, on the base-10 log of spending): intercept, slope, residual standard deviation, countries
-oc_fit_cache <- list()
-oc_fit_at <- function(year, measure) {
+oc_fit_cache <- new.env()
+oc_get_fit <- function(year, measure) {
   key <- paste(year, measure)
-  if (!is.null(oc_fit_cache[[key]])) {
-    return(oc_fit_cache[[key]])
+  if (exists(key, envir = oc_fit_cache, inherits = FALSE)) {
+    return(get(key, envir = oc_fit_cache)[[1]])
   }
   points <- inner_join(
     filter(oc_spend, year == !!year),
@@ -6263,14 +6507,13 @@ oc_fit_at <- function(year, measure) {
   if (nrow(points) >= OC_MIN_FIT) {
     y <- ifelse(points$log, log(points$value), points$value)
     model <- lm(y ~ log10(points$spend))
-    fit <- list(a = unname(coef(model)[1]), b = unname(coef(model)[2]), sd = sigma(model), n = nrow(points), r2 = summary(model)$r.squared)
+    fit <- list(
+      a = unname(coef(model)[1]), b = unname(coef(model)[2]), sd = sigma(model), n = nrow(points),
+      r2 = summary(model)$r.squared
+    )
   }
-  oc_fit_cache[[key]] <<- fit %||% FALSE
+  assign(key, list(fit), envir = oc_fit_cache) # a list, so that a missing fit can be kept too
   fit
-}
-oc_get_fit <- function(year, measure) {
-  fit <- oc_fit_at(year, measure)
-  if (isFALSE(fit)) NULL else fit
 }
 
 # The comparators: the region's countries (the country itself excluded) with spending and the
@@ -6317,7 +6560,12 @@ oc_z <- function(spec, fit, x, y) {
   value <- if (spec$fit_log) log(y) else y
   -(value - (fit$a + fit$b * log10(x))) / fit$sd
 }
-oc_verdict <- function(z) ifelse(!is.finite(z), NA_character_, ifelse(z >= OC_VERDICT_Z, "better", ifelse(z <= -OC_VERDICT_Z, "worse", "close")))
+oc_verdict <- function(z) {
+  ifelse(
+    !is.finite(z), NA_character_,
+    ifelse(z >= OC_VERDICT_Z, "better", ifelse(z <= -OC_VERDICT_Z, "worse", "close"))
+  )
+}
 oc_expected <- function(spec, fit, x) {
   e <- fit$a + fit$b * log10(x)
   if (spec$fit_log) exp(e) else e
@@ -6361,11 +6609,14 @@ oc_build_annual <- function(id, spec) {
       expected <- if (m$log) exp(e) else e
       parts[[mid]] <- list(
         id = mid, in_score = m$in_score, year = year, value = v$value, expected = expected,
-        gap = v$value - expected, ratio = if (m$log) v$value / expected else NA_real_, z = z, verdict = oc_verdict(z)
+        gap = v$value - expected, ratio = if (m$log) v$value / expected else NA_real_, z = z,
+        verdict = oc_verdict(z)
       )
     }
     zs <- vapply(Filter(function(p) p$in_score, parts), function(p) p$z, 0)
-    list(year = year, spend = s, components = parts, z = if (length(zs) >= 2) mean(zs) else NA_real_)
+    list(
+      year = year, spend = s, components = parts, z = if (length(zs) >= 2) mean(zs) else NA_real_
+    )
   }
   best <- function(need) {
     for (year in d$year:max(2000, d$year - OC_FALLBACK)) {
@@ -6380,7 +6631,10 @@ oc_build_annual <- function(id, spec) {
   cy <- if (!is.null(own)) own$year else d$year
   d$ready <- TRUE
   d$cyear <- cy
-  d$country <- list(spend = if (!is.null(own)) own$spend else NA_real_, components = if (!is.null(own)) own$components else list())
+  d$country <- list(
+    spend = if (!is.null(own)) own$spend else NA_real_,
+    components = if (!is.null(own)) own$components else list()
+  )
   fit <- oc_get_fit(cy, id)
   component <- d$country$components[[id]]
   if (!is.null(fit)) {
@@ -6397,7 +6651,8 @@ oc_build_annual <- function(id, spec) {
     )
     if (!is.null(component)) {
       ok <- inner_join(
-        filter(oc_spend, year == cy), filter(oc_values, year == cy, id == !!id), by = c("iso3", "year")
+        filter(oc_spend, year == cy), filter(oc_values, year == cy, id == !!id),
+        by = c("iso3", "year")
       ) |>
         transmute(iso3, x = spend, y = value)
       d$peers <- oc_peers(ok, d$country$spend, cy, function(iso) cy)
@@ -6415,7 +6670,9 @@ oc_build_survey <- function(id, spec) {
   # spending at constant 2023 PPP: constant 2023 US$ times the country's 2023 ratio of PPP to
   # US$ spending
   ratio_2023 <- fin_wide |>
-    filter(year == BASE, is.finite(che_ppp_pc), is.finite(che_pc_usd), che_ppp_pc > 0, che_pc_usd > 0) |>
+    filter(
+      year == BASE, is.finite(che_ppp_pc), is.finite(che_pc_usd), che_ppp_pc > 0, che_pc_usd > 0
+    ) |>
     transmute(iso3, factor = che_ppp_pc / che_pc_usd)
   constant_ppp <- fin_wide |>
     filter(is.finite(che_usd2023_pc), che_usd2023_pc > 0) |>
@@ -6438,7 +6695,10 @@ oc_build_survey <- function(id, spec) {
     return(d)
   }
   model <- lm(log(rows$y) ~ log10(rows$x))
-  fit <- list(a = unname(coef(model)[1]), b = unname(coef(model)[2]), sd = sigma(model), n = nrow(rows), r2 = summary(model)$r.squared)
+  fit <- list(
+    a = unname(coef(model)[1]), b = unname(coef(model)[2]), sd = sigma(model), n = nrow(rows),
+    r2 = summary(model)$r.squared
+  )
   me <- rows[rows$iso3 == ISO, ]
   d$ready <- TRUE
   d$year <- paste(y0, "to", y1)
@@ -6454,12 +6714,15 @@ oc_build_survey <- function(id, spec) {
     )
     d$country <- list(spend = me$x, components = setNames(list(component), id))
     survey_year <- setNames(rows$year, rows$iso3)
-    d$peers <- oc_peers(rows |> transmute(iso3, x, y), me$x, me$year, function(iso) unname(survey_year[iso]))
+    d$peers <- oc_peers(
+      rows |> transmute(iso3, x, y), me$x, me$year, function(iso) unname(survey_year[iso])
+    )
     d$peers$year <- survey_year[d$peers$iso3]
     d$peers$z <- oc_z(spec, fit, d$peers$x, d$peers$y)
   }
   d$scatter <- list(
-    year = d$year, points = points, fit = fit, component = component, n = nrow(points) + as.integer(!is.null(component))
+    year = d$year, points = points, fit = fit, component = component,
+    n = nrow(points) + as.integer(!is.null(component))
   )
   if (!is.null(component)) {
     zs <- oc_z(spec, fit, points$x, points$y)
@@ -6474,21 +6737,31 @@ oc_gap_words <- function(spec, component) {
   if (spec$log) {
     r <- abs(component$ratio - 1) * 100
     direction <- if (component$ratio < 1) "lower than" else "higher than"
-    list(short = paste0(num(r, 0), "% ", if (component$ratio < 1) "lower" else "higher"), rel = paste0(num(r, 0), "% ", direction), label = paste0(num(r, 0), "% ", direction))
+    list(
+      short = paste0(num(r, 0), "% ", if (component$ratio < 1) "lower" else "higher"),
+      rel = paste0(num(r, 0), "% ", direction), label = paste0(num(r, 0), "% ", direction)
+    )
   } else {
     g <- num(abs(component$gap), 1)
     if (spec$pct) {
       list(
         short = paste0(g, " points ", if (component$gap >= 0) "above" else "below"),
-        rel = paste0(g, " percentage points ", if (component$gap >= 0) "higher than" else "lower than"), label = NULL
+        rel = paste0(
+          g, " percentage points ", if (component$gap >= 0) "higher than" else "lower than"
+        ), label = NULL
       )
     } else {
-      list(short = paste0(g, " points ", if (component$gap >= 0) "above" else "below"), rel = paste0(g, " points ", if (component$gap >= 0) "above" else "below"), label = NULL)
+      list(
+        short = paste0(g, " points ", if (component$gap >= 0) "above" else "below"),
+        rel = paste0(g, " points ", if (component$gap >= 0) "above" else "below"), label = NULL
+      )
     }
   }
 }
 oc_fmt <- function(spec, x) paste0(num(x, spec$dec), if (spec$pct) "%" else "")
-OC_VERDICT_WORDS <- c(better = "better than typical", worse = "worse than typical", close = "close to typical")
+OC_VERDICT_WORDS <- c(
+  better = "better than typical", worse = "worse than typical", close = "close to typical"
+)
 # a list "a, b and c"
 oc_list <- function(items) knitr::combine_words(items, oxford_comma = FALSE)
 
@@ -6507,14 +6780,20 @@ oc_slide <- function(id) {
       )
     } else {
       paste0(
-        paste0(toupper(substr(spec$noun, 1, 1)), substring(spec$noun, 2)), " is not published for ", SHORT_NAME,
+        paste0(toupper(substr(spec$noun, 1, 1)), substring(spec$noun, 2)),
+        " is not published for ", SHORT_NAME,
         " together with its health spending ",
-        if (spec$kind == "survey") paste0("in a survey from ", d$y0, " to ", d$y1) else paste0("for ", d$cyear %||% d$year, " or the five years before"),
+        if (spec$kind == "survey") paste0(
+          "in a survey from ", d$y0, " to ", d$y1
+        ) else paste0("for ", d$cyear %||% d$year, " or the five years before"),
         ", so it cannot be placed among countries spending as much on health."
       )
     }
     out["Lead"] <- why
-    last <- if (spec$kind == "survey" && !is.null(d$surveys) && nrow(d$surveys) > 0) d$surveys[nrow(d$surveys), ] else NULL
+    last <- NULL
+    if (spec$kind == "survey" && !is.null(d$surveys) && nrow(d$surveys) > 0) {
+      last <- d$surveys[nrow(d$surveys), ]
+    }
     out["Message"] <- if (!is.null(last)) {
       paste0(
         "Not available. The latest survey for ", SHORT_NAME, " is from ", last$year,
@@ -6526,14 +6805,18 @@ oc_slide <- function(id) {
     return(list(values = out, data = d, plot = NULL))
   }
   gap <- oc_gap_words(spec, component)
-  value_text <- paste0(oc_fmt(spec, component$value), if (nzchar(spec$lead)) paste0(" ", spec$lead) else "")
+  value_text <- paste0(
+    oc_fmt(spec, component$value), if (nzchar(spec$lead)) paste0(" ", spec$lead) else ""
+  )
   expected_text <- oc_fmt(spec, component$expected)
   relation <- if (component$verdict == "close") {
     paste0("close to the ", expected_text, " typical")
   } else {
     paste0("<b>", gap$rel, "</b> the ", expected_text, " typical")
   }
-  when <- if (spec$kind == "survey") paste0("In ", component$year, " (latest survey)") else paste0("In ", component$year)
+  when <- if (spec$kind == "survey") paste0(
+    "In ", component$year, " (latest survey)"
+  ) else paste0("In ", component$year)
   spending <- fmt_money(d$country$spend, "Int$")
   tails <- if (spec$kind == "survey") {
     c(paste0(" (constant 2023 PPP, ", d$scatter$n, " countries)"), " (constant 2023 PPP)", "")
@@ -6543,7 +6826,8 @@ oc_slide <- function(id) {
   lead <- ""
   for (tail_text in tails) {
     lead <- paste0(
-      when, ", ", spec$noun, " was <b>", value_text, "</b>, ", relation, " of countries spending <b>", spending,
+      when, ", ", spec$noun, " was <b>", value_text, "</b>, ", relation,
+      " of countries spending <b>", spending,
       "</b> per person on health", tail_text, "."
     )
     if (lead_fits(lead) || tail_text == "") break
@@ -6558,14 +6842,23 @@ oc_slide <- function(id) {
   out["Gap label"] <- paste(gap$label %||% gap$short, "typical")
   out["Note"] <- paste0(
     if (spec$kind == "survey") {
-      paste0("Each dot is a country's latest survey, ", d$y0, " to ", d$y1, ". Dashed line: typical outcomes at each spending level (fit across ", d$scatter$n, " countries), ")
+      paste0(
+        "Each dot is a country's latest survey, ", d$y0, " to ", d$y1,
+        ". Dashed line: typical outcomes at each spending level (fit across ", d$scatter$n,
+        " countries), "
+      )
     } else {
-      paste0("Each dot is a country, ", d$scatter$year, ", spending in PPP. Dashed line: typical outcomes at each spending level (fit across ", d$scatter$n, " countries), ")
+      paste0(
+        "Each dot is a country, ", d$scatter$year,
+        ", spending in PPP. Dashed line: typical outcomes at each spending level (fit across ",
+        d$scatter$n, " countries), "
+      )
     },
     "an association, not an effect of spending. ",
     if (nrow(d$peers) > 0) {
       paste0(
-        "Dark dots: the ", nrow(d$peers), " countries ", if (all(d$peers$region)) "of the region" else "of the region or income group",
+        "Dark dots: the ", nrow(d$peers), " countries ",
+        if (all(d$peers$region)) "of the region" else "of the region or income group",
         " closest in spending."
       )
     } else {
@@ -6573,11 +6866,13 @@ oc_slide <- function(id) {
     }
   )
   verdict_sentence <- paste0(
-    "At this spending level, ", poss(SHORT_NAME), " ", spec$noun, " is ", OC_VERDICT_WORDS[[component$verdict]], "."
+    "At this spending level, ", poss(SHORT_NAME), " ", spec$noun, " is ",
+    OC_VERDICT_WORDS[[component$verdict]], "."
   )
   if (!is.null(d$zrank)) {
     verdict_sentence <- paste0(
-      verdict_sentence, " Relative to health spending per person, ", d$zrank$better, " of ", d$zrank$n,
+      verdict_sentence, " Relative to health spending per person, ", d$zrank$better, " of ",
+      d$zrank$n,
       " other countries do better."
     )
   }
@@ -6589,21 +6884,30 @@ oc_slide <- function(id) {
     lower_items <- paste0(pu_sent(lower$iso3), " (", oc_fmt(spec, lower$y), ")")
     lower_name <- spec$lower %||% spec$noun
     out["Sentence, peers"] <- if (nrow(lower) == 0) {
-      paste0("None of the ", nrow(with_value), " countries", where, " closest in spending has lower ", lower_name, " than ", SHORT_NAME, ".")
+      paste0(
+        "None of the ", nrow(with_value), " countries", where, " closest in spending has lower ",
+        lower_name, " than ", SHORT_NAME, "."
+      )
     } else if (nrow(lower) == nrow(with_value)) {
-      paste0("All ", nrow(with_value), " countries", where, " closest in spending have lower ", lower_name, ": ", oc_list(lower_items), ".")
+      paste0(
+        "All ", nrow(with_value), " countries", where, " closest in spending have lower ",
+        lower_name, ": ", oc_list(lower_items), "."
+      )
     } else {
       paste0(
-        "Of the ", nrow(with_value), " countries", where, " closest in spending, ", oc_list(lower_items), " ",
+        "Of the ", nrow(with_value), " countries", where, " closest in spending, ",
+        oc_list(lower_items), " ",
         if (nrow(lower) == 1) "has" else "have", " lower ", lower_name, "."
       )
     }
   }
   out["Sentence, data"] <- spec$say %||% paste0(
-    "Household surveys measure stunting; the latest survey for ", SHORT_NAME, " is from ", d$cyear, "."
+    "Household surveys measure stunting; the latest survey for ", SHORT_NAME, " is from ", d$cyear,
+    "."
   )
   out["Source"] <- paste0(
-    "WHO, Global Health Expenditure Database (2025 update): health spending per person in PPP. World Bank, World Development Indicators: ",
+    "WHO, Global Health Expenditure Database (2025 update): health spending per person in PPP. ",
+    "World Bank, World Development Indicators: ",
     spec$src, "."
   )
 
@@ -6611,24 +6915,36 @@ oc_slide <- function(id) {
   # country with its gap to that line, and the comparators darker
   fit <- d$scatter$fit
   points <- d$scatter$points
-  grid <- 10^seq(log10(min(points$x, d$country$spend) * 0.9), log10(max(points$x, d$country$spend) * 1.1), length.out = 80)
+  grid <- 10^seq(
+    log10(min(points$x, d$country$spend) * 0.9), log10(max(points$x, d$country$spend) * 1.1),
+    length.out = 80
+  )
   curve <- tibble(x = grid, y = oc_expected(spec, fit, grid))
   p <- ggplot(points, aes(x, y)) +
     geom_point(colour = WB[["faint"]], size = 1.8) +
     geom_point(data = filter(points, iso3 %in% d$peers$iso3), colour = WB[["muted"]], size = 2.6) +
     geom_line(data = curve, linetype = "dashed", colour = WB[["ink"]]) +
-    annotate("segment", x = d$country$spend, xend = d$country$spend, y = component$expected, yend = component$value, colour = WB[["teal"]], linewidth = 1) +
+    annotate(
+      "segment", x = d$country$spend, xend = d$country$spend, y = component$expected,
+      yend = component$value, colour = WB[["teal"]], linewidth = 1
+    ) +
     annotate("point", x = d$country$spend, y = component$value, colour = WB[["teal"]], size = 4) +
     geom_text_repel(
       data = bind_rows(
-        tibble(x = d$country$spend, y = component$value, label = paste0(pu_short(ISO, 20), "\n", out[["Gap label"]]), face = "bold"),
+        tibble(
+          x = d$country$spend, y = component$value,
+          label = paste0(pu_short(ISO, 20), "\n", out[["Gap label"]]), face = "bold"
+        ),
         tibble(x = d$peers$x, y = d$peers$y, label = fx_name(d$peers$iso3), face = "plain")
       ),
       aes(label = label, fontface = face), family = "Open Sans", size = 3.3, colour = WB[["dark"]],
       box.padding = 0.6, min.segment.length = 0, max.overlaps = Inf, seed = 1
     ) +
     scale_x_log10(labels = scales::label_comma(accuracy = 1)) +
-    labs(title = spec$title, subtitle = "Dashed: the level typical at each spending level", x = out[["X axis"]], y = spec$axis) +
+    labs(
+      title = spec$title, subtitle = "Dashed: the level typical at each spending level",
+      x = out[["X axis"]], y = spec$axis
+    ) +
     theme_deck()
   p <- if (spec$log) p + scale_y_log10(labels = scales::label_comma(accuracy = 1)) else p
   list(values = out, data = d, plot = p)
@@ -6644,7 +6960,7 @@ for (id in c("maternal", "tb", "stunting", "u5")) {
 ```{r slide-35-annex-a11-maternal}
 # Maternal mortality against health spending per person in PPP (slide 35)
 slide_values[[SLOT[["o01"]]]] <- OC$maternal$values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["o01"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["o01"]])
 if (!is.null(OC$maternal$plot)) print(OC$maternal$plot)
 ```
 
@@ -6653,7 +6969,7 @@ if (!is.null(OC$maternal$plot)) print(OC$maternal$plot)
 ```{r slide-36-annex-a12-tuberculosis}
 # Tuberculosis incidence against health spending per person in PPP (slide 36)
 slide_values[[SLOT[["o02"]]]] <- OC$tb$values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["o02"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["o02"]])
 if (!is.null(OC$tb$plot)) print(OC$tb$plot)
 ```
 
@@ -6662,7 +6978,7 @@ if (!is.null(OC$tb$plot)) print(OC$tb$plot)
 ```{r slide-37-annex-a13-stunting}
 # Child stunting against health spending per person at constant 2023 PPP (slide 37)
 slide_values[[SLOT[["o03"]]]] <- OC$stunting$values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["o03"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["o03"]])
 if (!is.null(OC$stunting$plot)) print(OC$stunting$plot)
 ```
 
@@ -6671,7 +6987,7 @@ if (!is.null(OC$stunting$plot)) print(OC$stunting$plot)
 ```{r slide-38-annex-a14-under-five}
 # Under-five mortality against health spending per person in PPP (slide 38)
 slide_values[[SLOT[["o04"]]]] <- OC$u5$values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["o04"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["o04"]])
 if (!is.null(OC$u5$plot)) print(OC$u5$plot)
 ```
 
@@ -6689,7 +7005,10 @@ f02_year <- if (isTRUE(ID$ready)) ID$year else MAX_YEAR
 # every country at its latest year with both tax revenue and the government share of current
 # health spending in the five years to the base year
 f02_points <- fin_wide |>
-  filter(year <= f02_year, year > f02_year - F02_WINDOW, is.finite(tax_gdp), is.finite(gghed_che), tax_gdp > 0) |>
+  filter(
+    year <= f02_year, year > f02_year - F02_WINDOW, is.finite(tax_gdp), is.finite(gghed_che),
+    tax_gdp > 0
+  ) |>
   group_by(iso3) |>
   slice_max(year, n = 1) |>
   ungroup() |>
@@ -6701,20 +7020,28 @@ f02_median_above <- if (nrow(f02_above) > 0) median(f02_above$y) else NA_real_
 f02_median_below <- if (nrow(f02_below) > 0) median(f02_below$y) else NA_real_
 # the income group's median tax revenue in the country's year, where the publication rule allows it
 f02_group_tax <- NA_real_
-tax_row <- filter(inc_stats, code == "tax_gdp", year == (if (nrow(f02_own) == 1) f02_own$year else f02_year), !suppressed)
+tax_row <- filter(
+  inc_stats, code == "tax_gdp", year == (if (nrow(f02_own) == 1) f02_own$year else f02_year),
+  !suppressed
+)
 if (nrow(tax_row) == 1 && is.finite(tax_row$median)) f02_group_tax <- tax_row$median
 f02_ready <- nrow(f02_points) >= 20
 
 f02_pct <- function(x, digits = 1) num(x, digits, suffix = "%")
 out <- c(Title = "Does tax revenue reach the 15% of GDP threshold?")
 if (!f02_ready) {
-  out["Lead"] <- "Too few countries publish tax revenue and government health spending shares for comparison."
+  out["Lead"] <- paste(
+    "Too few countries publish tax revenue and government health spending shares for",
+    "comparison."
+  )
   out["Message"] <- "Not available."
 } else {
   typical <- if (is.finite(f02_median_above) && is.finite(f02_median_below)) {
     paste0(
-      "where tax revenue reaches ", F02_THRESHOLD, "%, government typically pays <b>", f02_pct(f02_median_above, 0),
-      "</b> of current health spending, against <b>", f02_pct(f02_median_below, 0), "</b> below the threshold"
+      "where tax revenue reaches ", F02_THRESHOLD, "%, government typically pays <b>",
+      f02_pct(f02_median_above, 0),
+      "</b> of current health spending, against <b>", f02_pct(f02_median_below, 0),
+      "</b> below the threshold"
     )
   } else {
     ""
@@ -6722,9 +7049,17 @@ if (!f02_ready) {
   if (nrow(f02_own) == 0) {
     shorter <- sub(" of current health spending", " of health spending", typical, fixed = TRUE)
     wordings <- c(
-      paste0("Tax revenue for ", fx_sent(ISO), " is unavailable in the five years to ", f02_year, "; across countries, ", typical, "."),
-      paste0("Tax revenue for ", fx_sent(ISO), " is unavailable in the five years to ", f02_year, "; across countries, ", shorter, "."),
-      paste0("No tax revenue for ", fx_sent(ISO), " in the five years to ", f02_year, "; ", shorter, ".")
+      paste0(
+        "Tax revenue for ", fx_sent(ISO), " is unavailable in the five years to ", f02_year,
+        "; across countries, ", typical, "."
+      ),
+      paste0(
+        "Tax revenue for ", fx_sent(ISO), " is unavailable in the five years to ", f02_year,
+        "; across countries, ", shorter, "."
+      ),
+      paste0(
+        "No tax revenue for ", fx_sent(ISO), " in the five years to ", f02_year, "; ", shorter, "."
+      )
     )
     lead <- Find(lead_fits_two, wordings) %||% wordings[3]
   } else {
@@ -6737,10 +7072,15 @@ if (!f02_ready) {
       paste0(num(gap, 1), " points above the ", F02_THRESHOLD, "% threshold")
     }
     wordings <- c(
-      paste0("Tax revenue was <b>", f02_pct(f02_own$x), "</b> of GDP in ", f02_own$year, ", ", position, "; ", typical, "."),
       paste0(
-        "Tax revenue was <b>", f02_pct(f02_own$x), "</b> of GDP in ", f02_own$year, ", ", position, "; above ", F02_THRESHOLD,
-        "%, government typically pays <b>", f02_pct(f02_median_above, 0), "</b> of health spending; below the threshold, government typically pays <b>",
+        "Tax revenue was <b>", f02_pct(f02_own$x), "</b> of GDP in ", f02_own$year, ", ", position,
+        "; ", typical, "."
+      ),
+      paste0(
+        "Tax revenue was <b>", f02_pct(f02_own$x), "</b> of GDP in ", f02_own$year, ", ", position,
+        "; above ", F02_THRESHOLD,
+        "%, government typically pays <b>", f02_pct(f02_median_above, 0),
+        "</b> of health spending; below the threshold, government typically pays <b>",
         f02_pct(f02_median_below, 0), "</b>."
       )
     )
@@ -6750,46 +7090,67 @@ if (!f02_ready) {
   out["Left heading"] <- "Tax revenue and the government share of health spending"
   out["Threshold label"] <- paste0(F02_THRESHOLD, "% of GDP")
   out["Left note"] <- paste0(
-    "Each dot is a country, latest year ", f02_year - F02_WINDOW + 1, " to ", f02_year, "; darker dots are ", ADJ,
+    "Each dot is a country, latest year ", f02_year - F02_WINDOW + 1, " to ", f02_year,
+    "; darker dots are ", ADJ,
     " countries. Tax revenue: central government."
   )
   out["Box title"] <- paste0("A threshold of ", F02_THRESHOLD, "% of GDP")
   out["Box text"] <- paste0(
-    "Tax revenue of ", F02_THRESHOLD, "% of GDP is identified as a threshold for countries moving from low to middle income (Choudhary, Ruch and Skrok 2024)."
+    "Tax revenue of ", F02_THRESHOLD, "% of GDP is identified as a threshold for countries moving",
+    " from low to middle income (Choudhary, Ruch and Skrok 2024)."
   )
   if (is.finite(f02_median_above)) {
     out["Sentence, comparison"] <- paste0(
-      "Across ", nrow(f02_points), " countries, government pays a median ", f02_pct(f02_median_above, 0),
+      "Across ", nrow(f02_points), " countries, government pays a median ",
+      f02_pct(f02_median_above, 0),
       " of current health spending where tax revenue is at least ", F02_THRESHOLD, "% of GDP, and ",
       f02_pct(f02_median_below, 0), " where tax revenue is lower."
     )
   }
   if (nrow(f02_own) == 1) {
     out["Sentence, country"] <- paste0(
-      "In ", fx_sent(ISO), ", government paid ", f02_pct(f02_own$y, 0), " of current health spending in ", f02_own$year,
+      "In ", fx_sent(ISO), ", government paid ", f02_pct(f02_own$y, 0),
+      " of current health spending in ", f02_own$year,
       if (is.finite(f02_group_tax)) {
-        paste0(", with tax revenue of ", f02_pct(f02_own$x), " of GDP against ", AN_ADJ, " ", ADJ, " median of ", f02_pct(f02_group_tax))
+        paste0(
+          ", with tax revenue of ", f02_pct(f02_own$x), " of GDP against ", AN_ADJ, " ", ADJ,
+          " median of ", f02_pct(f02_group_tax)
+        )
       } else {
         ""
       },
       "."
     )
   }
-  out["Source"] <- "World Bank World Development Indicators: tax revenue, % of GDP (central government); WHO Global Health Expenditure Database (2025 update); Choudhary, Ruch and Skrok (2024). World Bank income groups."
+  out["Source"] <- paste(
+    "World Bank World Development Indicators: tax revenue, % of GDP (central government);",
+    "WHO Global Health Expenditure Database (2025 update); Choudhary, Ruch and Skrok (2024).",
+    "World Bank income groups."
+  )
 }
 slide_values[[SLOT[["f02"]]]] <- out
-knitr::kable(tibble::enframe(slide_values[[SLOT[["f02"]]]], name = "What the slide prints", value = "Value"))
+show_values(SLOT[["f02"]])
 
 # The figure: tax revenue against the government share of current health spending, the
 # threshold in gold, the country's group darker and the country marked
 if (f02_ready) {
   x_sorted <- sort(f02_points$x)
-  x_max <- max(x_sorted[floor((length(x_sorted) - 1) * 0.98 + 0.5) + 1], f02_own$x, F02_THRESHOLD + 5, na.rm = TRUE)
+  x_max <- max(
+    x_sorted[floor((length(x_sorted) - 1) * 0.98 + 0.5) + 1], f02_own$x, F02_THRESHOLD + 5,
+    na.rm = TRUE
+  )
   p <- ggplot(filter(f02_points, x <= x_max, iso3 != ISO), aes(x, y, colour = member)) +
     geom_point(size = 2) +
-    scale_colour_manual(values = c(`TRUE` = WB[["muted"]], `FALSE` = WB[["faint"]]), guide = "none") +
-    geom_vline(xintercept = F02_THRESHOLD, colour = WB[["gold"]], linetype = "dashed", linewidth = 0.8) +
-    annotate("text", x = F02_THRESHOLD + 0.4, y = 98, label = out[["Threshold label"]], hjust = 0, family = "Open Sans", colour = WB[["gold"]], size = 3.5) +
+    scale_colour_manual(
+      values = c(`TRUE` = WB[["muted"]], `FALSE` = WB[["faint"]]), guide = "none"
+    ) +
+    geom_vline(
+      xintercept = F02_THRESHOLD, colour = WB[["gold"]], linetype = "dashed", linewidth = 0.8
+    ) +
+    annotate(
+      "text", x = F02_THRESHOLD + 0.4, y = 98, label = out[["Threshold label"]], hjust = 0,
+      family = "Open Sans", colour = WB[["gold"]], size = 3.5
+    ) +
     scale_x_continuous(limits = c(0, x_max)) +
     scale_y_continuous(limits = c(0, 100)) +
     labs(
@@ -6802,8 +7163,10 @@ if (f02_ready) {
     p <- p +
       geom_point(data = f02_own, colour = WB[["teal"]], size = 4.5) +
       geom_text_repel(
-        data = mutate(f02_own, label = fx_name(ISO)), mapping = aes(x, y, label = label), family = "Open Sans",
-        fontface = "bold", size = 3.4, colour = WB[["dark"]], box.padding = 0.6, min.segment.length = 0, seed = 1,
+        data = mutate(f02_own, label = fx_name(ISO)), mapping = aes(x, y, label = label),
+        family = "Open Sans",
+        fontface = "bold", size = 3.4, colour = WB[["dark"]], box.padding = 0.6,
+        min.segment.length = 0, seed = 1,
         inherit.aes = FALSE
       )
   }
