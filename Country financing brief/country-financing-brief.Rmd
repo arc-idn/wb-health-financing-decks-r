@@ -2616,18 +2616,20 @@ knitr::kable(tibble::enframe(slide_values[[SLOT[["q01"]]]], name = "What the sli
 if (!is.null(SLIDE5$main$plot)) print(SLIDE5$main$plot)
 ```
 
-## 6. How does financial protection compare with public spending?
+## 12. How does financial protection compare with public spending?
 
 Financial hardship from healthcare payments is compared with government health expenditure per person at the time of each country’s most recent survey, using constant 2023 PPP international dollars and the revised 2025 SDG 3.8.2 definition where available. The fitted relationship indicates the hardship typically observed at comparable spending levels. `r if (is.finite(PROT_PPP$country$year)) paste0("For ", SHORT, " the latest survey is from ", PROT_PPP$country$year, ".") else paste0(SHORT, " has no survey of financial hardship in global data.")` Lower hardship relative to the benchmark is favourable, but may also reflect unmet healthcare needs rather than effective financial protection. Income-group medians combine the latest available surveys of member countries and therefore do not necessarily represent the same year.
 
-```{r slide-06-financial-protection}
+```{r slide-12-financial-protection}
 # A country with a survey paired at market exchange rates but no 2023 PPP conversion keeps
 # the US$ comparison
 NO_PPP_6 <- LCU_MAIN && !is.finite(PROT_PPP$country$spending) &&
   is.finite(PROT_USD$country$spending)
 
-# We build slide 6 with spending in constant 2023 PPP dollars, and the same slide in constant
-# 2023 US$ for annex A4 (slide 20)
+# We build slide 12 with spending in constant 2023 PPP dollars, and the same slide in constant
+# 2023 US$ for annex A3 (slide 27)
+hardship_parts <- readRDS("data/hardship_parts.rds") # the two published parts of the hardship
+
 SLIDE6 <- list()
 versions <- if (LCU_MAIN) c("main", "annex") else "main"
 for (version in versions) {
@@ -2697,15 +2699,42 @@ for (version in versions) {
         " of ", group$N, " countries", survey_years, ")"
       )
     } else {
-      out["Group median"] <- paste0("give a group median (", group$n, " of ", group$N, ")")
+      out["Group median"] <- paste0("report surveys for a group median (", group$n, " of ", group$N, ")")
     }
 
-    # When hardship is not low, we flag an old survey; otherwise we set the out-of-pocket
-    # share against its median
+    # The two published parts of the hardship, shown only where the WHO publishes both for the
+    # survey on the slide and they add up to its total (within 0.05 points)
+    parts <- hardship_parts |> filter(iso3 == ISO, year == own$year)
+    has_parts <- own$measure == "hardship" && nrow(parts) == 1 && is.finite(parts$impov) &&
+      is.finite(parts$large) && is.finite(parts$total) &&
+      abs(parts$total - own$value) <= 0.05 && abs(parts$impov + parts$large - parts$total) <= 0.05
+    if (has_parts) {
+      out["Parts, total"] <- paste0("Of the ", num(parts$total, 1, suffix = "%"), " in ", own$year, ":")
+      out["Parts, impoverishing"] <- paste0(
+        num(parts$impov, 1, suffix = "%"), " were pushed into, or further into, poverty by health costs"
+      )
+      out["Parts, large spending"] <- paste0(
+        num(parts$large, 1, suffix = "%"),
+        " were not poor but spent over 40% of budget left after basic needs"
+      )
+    }
+
+    # The age of the latest survey is always stated; where the parts are not shown and hardship
+    # is not low, we also set the out-of-pocket share against its median (when the survey is
+    # under five years old)
+    survey_age <- MAX_YEAR - own$year
+    age_text <- if (survey_age <= 0) {
+      paste0("from ", own$year)
+    } else {
+      paste0("from ", own$year, ", ", survey_age, " ", ifelse(survey_age == 1, "year", "years"), " before ", MAX_YEAR)
+    }
+    out["Survey age"] <- paste0(
+      "The latest survey is ", age_text, ifelse(survey_age >= 5, "; newer data may differ", ""), "."
+    )
     hardship_is_low <- identical(own$verdict, "stronger") || (is.finite(own$value) && own$value < 5)
-    if (own$measure == "hardship" && !hardship_is_low) {
-      if (MAX_YEAR - own$year >= 5) {
-        out["Old survey"] <- paste("The latest survey is from", own$year)
+    if (own$measure == "hardship" && !hardship_is_low && !has_parts) {
+      if (survey_age >= 5) {
+        NULL
       } else if (!is.null(oop) && is.finite(oop$value)) {
         oop_versus <- ""
         if (is.finite(oop$median) && abs(oop$value - oop$median) < 2) {
@@ -2960,11 +2989,11 @@ ggplot(panel_lines, aes(year, v, colour = who, linetype = who)) +
   theme_deck()
 ```
 
-## 8. Does public financing translate into service coverage?
+## 15. Do budgets match coverage, and how is spending pooled?
 
 Government health expenditure per person and five service coverage indicators are expressed relative to the `r ADJ` group median. Expenditure is compared in PPP international dollars for the most recent year with a reportable median; service indicators use the latest available country observations from 2014 to 2023. Values more than 10% below the corresponding peer median are identified as shortfalls. Because coverage indicators are bounded at 100%, their ratios are not directly comparable with unbounded expenditure ratios. Moreover, financing levels alone do not reveal whether funds were released, spent as planned, or translated into service delivery.
 
-```{r slide-08-budgets-to-services}
+```{r slide-15-budgets-to-services}
 SVC_LABEL <- c(
   spending = "Government health spending per person",
   uhc = "UHC service coverage index",
@@ -2974,7 +3003,8 @@ SVC_LABEL <- c(
   art = "People with HIV on treatment"
 )
 
-# We build slide 8 with spending in PPP, and the same slide in US$ for annex A5 (slide 21)
+# We build the upper part of slide 15 with spending in PPP, and the same chart in US$ for
+# annex A4 (slide 28)
 SLIDE8 <- list()
 versions <- if (LCU_MAIN) c("main", "annex") else "main"
 for (version in versions) {
@@ -3032,7 +3062,7 @@ for (version in versions) {
     out["Lead"] <- paste0(
       "In ", spending_year, ", government health spending per person was ",
       spending_row$of_median, " of the ", ADJ, " median", in_ppp, ", ", link,
-      " the UHC service coverage index was ", uhc_row$of_median, " of it (",
+      " the UHC service coverage index was ", uhc_row$of_median, " of the coverage median (",
       uhc_row$value_text, " against ", uhc_row$median_text, uhc_row$year_text, ")."
     )
   } else if (is.finite(spending_row$ratio)) {
@@ -3099,13 +3129,168 @@ for (version in versions) {
   SLIDE8[[version]] <- list(values = out, plot = p)
 }
 
-values <- SLIDE8$main$values
-if (SVC$ready && !is.null(FALLBACK_NOTE)) {
-  values["Currency note"] <- FALLBACK_NOTE
-}
-slide_values[[SLOT[["bp01"]]]] <- values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["bp01"]]]], name = "What the slide prints", value = "Value"))
 if (!is.null(SLIDE8$main$plot)) print(SLIDE8$main$plot)
+```
+
+### Pooling and purchasing on the same slide
+
+The composition of `r poss(SHORT)` current health expenditure in `r if (isTRUE(POOL$ready)) POOL$year else "the latest year"` is presented by financing arrangement: compulsory government and insurance schemes, voluntary schemes, and household out-of-pocket payments. Comparisons use the `r ADJ` group median and interquartile range. A higher compulsory financing share generally indicates greater prepayment and risk pooling. External resources are classified by the financing schemes through which they are spent rather than shown as a separate scheme. Provider payment information identifies the principal arrangements for primary, outpatient, and hospital services; associated behavioural incentives are theoretical expectations informed by WHO guidance, not directly observed provider responses.
+
+```{r slide-15-pooling-purchasing}
+# The provider payment sentence: the main methods by level of care, as recorded
+if (!PAY$present) {
+  payment <- "How providers are paid is not documented in the sources reviewed."
+} else if (PAY$cap_case) {
+  payment <- paste(
+    "Primary care is paid a fixed amount per person and hospitals per case; these payment rules",
+    "can reward extra hospital cases unless volume or spending is capped."
+  )
+} else {
+  # a method name that starts like a word ("Capitation") is lower-cased in the sentence
+  main_methods <- PAY$groups |>
+    filter(main, care %in% c("primary", "ambulatory", "hospital")) |>
+    arrange(rank) |>
+    mutate(
+      starts_like_word = grepl("^[A-Z][a-z]", method),
+      method = ifelse(
+        starts_like_word,
+        paste0(tolower(substr(method, 1, 1)), substring(method, 2)),
+        method
+      )
+    ) |>
+    distinct(title, method)
+  if (nrow(main_methods) > 0) {
+    # up to three levels of care, each with up to two methods: "primary care is mainly paid
+    # by capitation and ..."
+    levels_of_care <- head(unique(main_methods$title), 3)
+    parts <- c()
+    for (i in seq_along(levels_of_care)) {
+      methods <- head(main_methods$method[main_methods$title == levels_of_care[i]], 2)
+      methods <- methods[nzchar(methods)] # an empty method name is left out
+      verb <- if (i == 1) " is mainly paid" else ""
+      parts[i] <- paste0(
+        tolower(levels_of_care[i]), verb, " by ",
+        knitr::combine_words(methods, oxford_comma = FALSE)
+      )
+    }
+    payment <- paste0("As recorded, ", knitr::combine_words(parts, oxford_comma = FALSE), ".")
+  } else if (PAY$fragmentation) {
+    payment <- "The payment record documents fragmented pooling or purchasing."
+  } else {
+    payment <- paste(
+      "How providers are paid is documented in text only, so incentives cannot be read",
+      "method by method."
+    )
+  }
+}
+
+POOL_LABEL <- c(
+  cfa = "Compulsory schemes, total",
+  gov = "of which government schemes",
+  chi = "of which compulsory insurance",
+  vol = "Voluntary schemes",
+  oop = "Out-of-pocket payments",
+  rest = "Rest of world or unclassified"
+)
+out <- c()
+if (!POOL$ready) {
+  out["Message"] <- paste(
+    "WHO health accounts do not show how this country's current health spending divides",
+    "between compulsory schemes, voluntary schemes and out-of-pocket payments."
+  )
+  out["Provider payment"] <- payment
+} else {
+  schemes_shown <- POOL$rows
+  schemes_shown$value_text <- num(schemes_shown$value, 0, suffix = "%")
+  schemes_shown$median_text <- paste0(num(schemes_shown$median, 0), "%")
+  cfa <- schemes_shown[schemes_shown$id == "cfa", ]
+  oop <- schemes_shown[schemes_shown$id == "oop", ]
+  vol <- schemes_shown[schemes_shown$id == "vol", ]
+  oop_part <- "."
+  if (is.finite(oop$value)) {
+    oop_median <- if (is.finite(oop$median)) paste0(" (median ", oop$median_text, ")") else ""
+    oop_part <- paste0("; households paid ", oop$value_text, " out of pocket", oop_median, ".")
+  }
+  # the deck words the lead differently when there is a group median to compare with
+  if (is.finite(cfa$median)) {
+    out["Lead"] <- paste0(
+      "In ", POOL$year, ", compulsory schemes pooled ", cfa$value_text,
+      " of current health spending, against ", AN_ADJ, " ", ADJ, " median of ",
+      cfa$median_text, oop_part
+    )
+  } else {
+    out["Lead"] <- paste0(
+      "In ", POOL$year, ", ", cfa$value_text,
+      " of current health spending was pooled through compulsory schemes (no publishable ", ADJ,
+      " median)", oop_part
+    )
+  }
+  # the table of the schemes: every scheme with a value, except the unclassified rest
+  for (i in which(schemes_shown$id != "rest" & is.finite(schemes_shown$value))) {
+    label <- POOL_LABEL[[schemes_shown$id[i]]]
+    out[paste("Row:", label)] <- schemes_shown$value_text[i]
+    out[paste("Median:", label)] <- ifelse(
+      is.finite(schemes_shown$median[i]), schemes_shown$median_text[i], NA_TXT
+    )
+  }
+  out["Table note"] <- paste0(
+    "WHO health accounts, financing schemes, ", POOL$year, "; median of ", ADJ, " countries."
+  )
+  out["Provider payment"] <- payment
+}
+# the slide holds the budgets-to-services chart above and the pooling table below, so its
+# printed values are the two parts together
+pooling_values <- setNames(out, paste("Pooling:", names(out)))
+# (the merged slide leaves out the side sentence on the service furthest below its median
+# that the US$ annex copy keeps)
+chart_values <- SLIDE8$main$values
+chart_values <- chart_values[!names(chart_values) %in% c("Furthest below the median", "Services below the median")]
+slide_values[[SLOT[["bp01"]]]] <- c(chart_values, pooling_values)
+if (SVC$ready && !is.null(FALLBACK_NOTE)) {
+  slide_values[[SLOT[["bp01"]]]]["Currency note"] <- FALLBACK_NOTE
+}
+knitr::kable(tibble::enframe(slide_values[[SLOT[["bp01"]]]], name = "What the slide prints", value = "Value"))
+
+if (POOL$ready) {
+  # each scheme: the country (dot), the median (tick) and the middle half of the group (grey bar)
+  schemes_shown$row <- factor(
+    POOL_LABEL[schemes_shown$id],
+    levels = rev(POOL_LABEL[schemes_shown$id])
+  )
+  schemes_shown$value_label <- num(schemes_shown$value, 0, suffix = "%")
+  schemes_shown$value_label[!is.finite(schemes_shown$value)] <- ""
+  schemes_shown$median_label <- num(schemes_shown$median, 0, suffix = "%")
+  schemes_shown$median_label[!is.finite(schemes_shown$median)] <- ""
+  ggplot(schemes_shown, aes(y = row)) +
+    geom_linerange(
+      aes(xmin = q1, xmax = q3),
+      linewidth = 6, colour = WB[["light"]], na.rm = TRUE
+    ) +
+    geom_point(aes(x = median), shape = 124, size = 7, colour = WB[["muted"]], na.rm = TRUE) +
+    geom_point(aes(x = value), size = 4, colour = WB[["teal"]], na.rm = TRUE) +
+    geom_text(
+      aes(x = 108, label = value_label),
+      fontface = "bold", colour = WB[["dark"]], size = 3.5
+    ) +
+    geom_text(aes(x = 123, label = median_label), colour = WB[["muted"]], size = 3.5) +
+    annotate(
+      "text",
+      x = c(108, 123), y = nrow(schemes_shown) + 0.6, label = c("Country", "Median"),
+      family = "Open Sans", fontface = "bold", size = 3.5,
+      colour = c(WB[["dark"]], WB[["muted"]])
+    ) +
+    scale_x_continuous(limits = c(0, 128), breaks = c(0, 25, 50, 75, 100)) +
+    coord_cartesian(clip = "off") +
+    labs(
+      title = paste0("Current health spending by financing scheme, ", POOL$year),
+      subtitle = paste0(
+        "Dot: ", SHORT, ". Tick: ", ADJ, " median. Grey bar: the middle half of the group"
+      ),
+      x = "% of current health spending",
+      y = NULL
+    ) +
+    theme_deck()
+}
 ```
 
 ## 9. Is the health workforce sufficient to support service delivery?
@@ -3531,180 +3716,6 @@ if (PREV$ready) {
     ) +
     theme_deck()
   print(p)
-}
-```
-
-## 12. Do pooling and purchasing arrangements support effective care?
-
-The composition of `r poss(SHORT)` current health expenditure in `r if (isTRUE(POOL$ready)) POOL$year else "the latest year"` is presented by financing arrangement: compulsory government and insurance schemes, voluntary schemes, and household out-of-pocket payments. Comparisons use the `r ADJ` group median and interquartile range. A higher compulsory financing share generally indicates greater prepayment and risk pooling. External resources are classified by the financing schemes through which they are spent rather than shown as a separate scheme. Provider payment information identifies the principal arrangements for primary, outpatient, and hospital services; associated behavioural incentives are theoretical expectations informed by WHO guidance, not directly observed provider responses.
-
-```{r slide-12-pooling-purchasing}
-# The provider payment sentence: the main methods by level of care, as recorded
-if (!PAY$present) {
-  payment <- "How providers are paid is not documented in the sources reviewed."
-} else if (PAY$cap_case) {
-  payment <- paste(
-    "Primary care is paid a fixed amount per person and hospitals per case, which can reward",
-    "extra hospital cases unless volume or spending is capped."
-  )
-} else {
-  # a method name that starts like a word ("Capitation") is lower-cased in the sentence
-  main_methods <- PAY$groups |>
-    filter(main, care %in% c("primary", "ambulatory", "hospital")) |>
-    arrange(rank) |>
-    mutate(
-      starts_like_word = grepl("^[A-Z][a-z]", method),
-      method = ifelse(
-        starts_like_word,
-        paste0(tolower(substr(method, 1, 1)), substring(method, 2)),
-        method
-      )
-    ) |>
-    distinct(title, method)
-  if (nrow(main_methods) > 0) {
-    # up to three levels of care, each with up to two methods: "primary care is mainly paid
-    # by capitation and ..."
-    levels_of_care <- head(unique(main_methods$title), 3)
-    parts <- c()
-    for (i in seq_along(levels_of_care)) {
-      methods <- head(main_methods$method[main_methods$title == levels_of_care[i]], 2)
-      methods <- methods[nzchar(methods)] # an empty method name is left out
-      verb <- if (i == 1) " is mainly paid" else ""
-      parts[i] <- paste0(
-        tolower(levels_of_care[i]), verb, " by ",
-        knitr::combine_words(methods, oxford_comma = FALSE)
-      )
-    }
-    payment <- paste0("As recorded, ", knitr::combine_words(parts, oxford_comma = FALSE), ".")
-  } else if (PAY$fragmentation) {
-    payment <- "The payment record documents fragmented pooling or purchasing."
-  } else {
-    payment <- paste(
-      "How providers are paid is documented in text only, so incentives cannot be read",
-      "method by method."
-    )
-  }
-}
-
-POOL_LABEL <- c(
-  cfa = "Compulsory schemes, total",
-  gov = "of which government schemes",
-  chi = "of which compulsory insurance",
-  vol = "Voluntary schemes",
-  oop = "Out-of-pocket payments",
-  rest = "Rest of world or unclassified"
-)
-out <- c()
-if (!POOL$ready) {
-  out["Message"] <- paste(
-    "WHO health accounts do not publish how current health spending divides between",
-    "compulsory schemes, voluntary schemes and out-of-pocket payments for this country up to",
-    "the selected year."
-  )
-  out["Provider payment"] <- payment
-} else {
-  schemes_shown <- POOL$rows
-  schemes_shown$value_text <- num(schemes_shown$value, 0, suffix = "%")
-  schemes_shown$median_text <- paste0(num(schemes_shown$median, 0), "%")
-  cfa <- schemes_shown[schemes_shown$id == "cfa", ]
-  oop <- schemes_shown[schemes_shown$id == "oop", ]
-  vol <- schemes_shown[schemes_shown$id == "vol", ]
-  oop_part <- "."
-  if (is.finite(oop$value)) {
-    oop_median <- if (is.finite(oop$median)) paste0(" (median ", oop$median_text, ")") else ""
-    oop_part <- paste0("; households paid ", oop$value_text, " out of pocket", oop_median, ".")
-  }
-  # the deck words the lead differently when there is a group median to compare with
-  if (is.finite(cfa$median)) {
-    out["Lead"] <- paste0(
-      "In ", POOL$year, ", compulsory schemes pooled ", cfa$value_text,
-      " of current health spending, compared with ", AN_ADJ, " ", ADJ, " median of ",
-      cfa$median_text, oop_part
-    )
-  } else {
-    out["Lead"] <- paste0(
-      "In ", POOL$year, ", ", cfa$value_text,
-      " of current health spending was pooled through compulsory schemes (no publishable ", ADJ,
-      " median)", oop_part
-    )
-  }
-  for (i in seq_len(nrow(schemes_shown))) {
-    label <- POOL_LABEL[[schemes_shown$id[i]]]
-    out[paste("Row:", label)] <- schemes_shown$value_text[i]
-    if (is.finite(schemes_shown$median[i])) {
-      out[paste("Median:", label)] <- schemes_shown$median_text[i]
-    }
-  }
-  out["Year of the comparison"] <- paste0("(25th to 75th percentile), ", POOL$year)
-  out["Provider payment"] <- payment
-  # a large voluntary share, else a large external share
-  if (isTRUE(vol$value >= 25 & vol$value - vol$median >= 10)) {
-    out["Voluntary schemes"] <- paste0(
-      "Voluntary schemes carry ", vol$value_text, ", against a median of ", vol$median_text
-    )
-  } else if (isTRUE(POOL$ext$value >= 20)) {
-    ext_median <- ""
-    if (is.finite(POOL$ext$median)) {
-      ext_median <- paste0(" (", ADJ, " median ", num(POOL$ext$median, 0, suffix = "%"), ")")
-    }
-    out["External sources"] <- paste0(
-      "External sources fund ", num(POOL$ext$value, 0, suffix = "%"),
-      " of current health spending", ext_median
-    )
-  }
-  if (PAY$present && !is.null(PAY$supplement)) {
-    n_public <- PAY$supplement$n_sources
-    out["Payment source"] <- paste0(
-      "from ", n_public, " public ", if (n_public == 1) "source" else "sources", "."
-    )
-  } else if (PAY$present) {
-    out["Payment source"] <- paste0(
-      "Health Payment Explorer country record (", PAY$n_sources, " cited sources)."
-    )
-  }
-}
-slide_values[[12]] <- out
-knitr::kable(tibble::enframe(slide_values[[12]], name = "What the slide prints", value = "Value"))
-
-if (POOL$ready) {
-  # each scheme: the country (dot), the median (tick) and the middle half of the group (grey bar)
-  schemes_shown$row <- factor(
-    POOL_LABEL[schemes_shown$id],
-    levels = rev(POOL_LABEL[schemes_shown$id])
-  )
-  schemes_shown$value_label <- num(schemes_shown$value, 0, suffix = "%")
-  schemes_shown$value_label[!is.finite(schemes_shown$value)] <- ""
-  schemes_shown$median_label <- num(schemes_shown$median, 0, suffix = "%")
-  schemes_shown$median_label[!is.finite(schemes_shown$median)] <- ""
-  ggplot(schemes_shown, aes(y = row)) +
-    geom_linerange(
-      aes(xmin = q1, xmax = q3),
-      linewidth = 6, colour = WB[["light"]], na.rm = TRUE
-    ) +
-    geom_point(aes(x = median), shape = 124, size = 7, colour = WB[["muted"]], na.rm = TRUE) +
-    geom_point(aes(x = value), size = 4, colour = WB[["teal"]], na.rm = TRUE) +
-    geom_text(
-      aes(x = 108, label = value_label),
-      fontface = "bold", colour = WB[["dark"]], size = 3.5
-    ) +
-    geom_text(aes(x = 123, label = median_label), colour = WB[["muted"]], size = 3.5) +
-    annotate(
-      "text",
-      x = c(108, 123), y = nrow(schemes_shown) + 0.6, label = c("Country", "Median"),
-      family = "Open Sans", fontface = "bold", size = 3.5,
-      colour = c(WB[["dark"]], WB[["muted"]])
-    ) +
-    scale_x_continuous(limits = c(0, 128), breaks = c(0, 25, 50, 75, 100)) +
-    coord_cartesian(clip = "off") +
-    labs(
-      title = paste0("Current health spending by financing scheme, ", POOL$year),
-      subtitle = paste0(
-        "Dot: ", SHORT, ". Tick: ", ADJ, " median. Grey bar: the middle half of the group"
-      ),
-      x = "% of current health spending",
-      y = NULL
-    ) +
-    theme_deck()
 }
 ```
 
@@ -4638,12 +4649,12 @@ if (LCU_MAIN) {
 if (LCU_MAIN && !is.null(SLIDE3$annex$plot)) print(SLIDE3$annex$plot)
 ```
 
-## Annex A3. Health outcomes relative to spending in US dollars
+## Annex A2. Health outcomes relative to spending in US dollars
 
-The health outcomes benchmark from Section 5 is re-estimated using expenditure in current US dollars at market exchange rates. The reference period and statistical specification remain unchanged. Differences in international price levels and exchange rates may alter country positions, the fitted relationship, the relative performance gap, and the set of closest comparators.
+The health outcomes benchmark of annex slide 39 is re-estimated using expenditure in current US dollars at market exchange rates. The reference period and statistical specification remain unchanged. Differences in international price levels and exchange rates may alter country positions, the fitted relationship, the relative performance gap, and the set of closest comparators.
 
-```{r slide-19-annex-a3-health-usd}
-# We built this copy with slide 5, in US$; a country without local currency has no annex
+```{r slide-26-annex-a2-health-usd}
+# We built this copy with slide 39 (annex A15), in US$; a country without local currency has no annex
 # copy, because its main slides are already in US$
 if (!LCU_MAIN) {
   cat("No annex copy: the main slides of", SHORT, "are already in US$.\n")
@@ -4655,12 +4666,12 @@ if (LCU_MAIN) {
 if (LCU_MAIN && !is.null(SLIDE5$annex$plot)) print(SLIDE5$annex$plot)
 ```
 
-## Annex A4. Financial protection relative to spending in US dollars
+## Annex A3. Financial protection relative to spending in US dollars
 
-Financial hardship is compared with government health expenditure in constant 2023 US dollars, using the same surveys and outcome definitions as Section 6. Expected hardship levels and the relevant comparison countries are determined from the US-dollar expenditure benchmark.
+Financial hardship is compared with government health expenditure in constant 2023 US dollars, using the same surveys and outcome definitions as slide 12. Expected hardship levels and the relevant comparison countries are determined from the US-dollar expenditure benchmark.
 
-```{r slide-20-annex-a4-protection-usd}
-# We built this copy with slide 6, in US$; a country without local currency has no annex
+```{r slide-27-annex-a3-protection-usd}
+# We built this copy with slide 12, in US$; a country without local currency has no annex
 # copy, because its main slides are already in US$
 if (!LCU_MAIN) {
   cat("No annex copy: the main slides of", SHORT, "are already in US$.\n")
@@ -4672,12 +4683,12 @@ if (LCU_MAIN) {
 if (LCU_MAIN && !is.null(SLIDE6$annex$plot)) print(SLIDE6$annex$plot)
 ```
 
-## Annex A5. Public financing and service coverage in US dollars
+## Annex A4. Public financing and service coverage in US dollars
 
-Government health expenditure per person is expressed in current US dollars and compared with the corresponding income-group median. Service coverage indicators and their underlying reference periods are unchanged from Section 8.
+Government health expenditure per person is expressed in current US dollars and compared with the corresponding income-group median. Service coverage indicators and their underlying reference periods are unchanged from slide 15.
 
-```{r slide-21-annex-a5-services-usd}
-# We built this copy with slide 8, in US$; a country without local currency has no annex
+```{r slide-28-annex-a4-services-usd}
+# We built this copy with slide 15, in US$; a country without local currency has no annex
 # copy, because its main slides are already in US$
 if (!LCU_MAIN) {
   cat("No annex copy: the main slides of", SHORT, "are already in US$.\n")

@@ -302,3 +302,18 @@ cover_credits <- data.frame(iso3 = names(cr), artist = vapply(cr, function(x) ch
                             licence = vapply(cr, function(x) chr(x$license), ""))
 rownames(cover_credits) <- NULL
 save(cover_credits, "cover_credits")
+
+# ---- the published parts of financial hardship (country-profile/data/v3/hardship_parts.json) ------------
+# WHO Global Health Observatory, SDG 3.8.2 (2025 definition): the total share of people in hardship and its
+# two parts, impoverishing and large spending, one row per country and survey year; a part the WHO does not
+# publish for that survey stays missing
+hp <- rd("country-profile", "data", "v3", "hardship_parts.json")$countries
+hardship_parts <- do.call(rbind, lapply(names(hp), function(iso) {
+  yrs <- names(hp[[iso]])
+  data.frame(iso3 = iso, year = as.integer(yrs),
+             total = vapply(hp[[iso]], function(p) num(p$total), 0),
+             impov = vapply(hp[[iso]], function(p) num(p$impov), 0),
+             large = vapply(hp[[iso]], function(p) num(p$large), 0))
+}))
+rownames(hardship_parts) <- NULL
+save(hardship_parts, "hardship_parts")
