@@ -2136,20 +2136,20 @@ LADDER_ALIAS <- c(
 )
 bare_name <- function(x) trimws(sub("\\s*\\(.*\\)\\s*$", "", x))
 # a country's name in a running sentence, with "the" where English uses it
-sent_name <- function(iso) {
+sent_name <- Vectorize(function(iso) {
   full <- countries$name[match(iso, countries$iso3)]
   listed <- if (iso %in% names(LADDER_ALIAS)) LADDER_ALIAS[[iso]] else full
   n <- if (iso %in% names(SENT_ALIAS)) SENT_ALIAS[[iso]] else bare_name(listed)
   ifelse(grepl(THE_PATTERN, n), paste0("the ", n), n)
-}
+}, USE.NAMES = FALSE)
 # a country's name on a chart: the short name, or the ISO code when longer than 18 characters
-chart_name <- function(iso) {
+chart_name <- Vectorize(function(iso) {
   if (iso %in% names(LADDER_ALIAS)) {
     return(LADDER_ALIAS[[iso]])
   }
   n <- if (iso %in% names(SENT_ALIAS)) SENT_ALIAS[[iso]] else bare_name(countries$name[match(iso, countries$iso3)])
   ifelse(nchar(n) <= 18, n, iso)
-}
+}, USE.NAMES = FALSE)
 # the sentence with its first letter in capitals ("the Philippines" to "The Philippines")
 cap_first <- function(x) paste0(toupper(substr(x, 1, 1)), substring(x, 2))
 ```
@@ -4385,6 +4385,174 @@ knitr::kable(tibble::enframe(slide_values[[POS[["f04"]]]], name = "What the slid
 if (!is.null(F04_MAIN$table)) knitr::kable(F04_MAIN$table, align = "lrrrrr")
 ```
 
+## How far could health's share of government spending rise?
+
+How far could health's share of government spending rise? The slide values the health priority ladder per person and checks it against the past. The ladder has four steps: Protect keeps today's share; Near term adds 0.5 point in one to two years; Core adds 1 point in three years; Reach or stretch adds 1.5 points in five years. We value each step as the step times the passive path of the fiscal space projection in that year, that is the priority path minus the passive path at 2027, 2029 and 2031. Each step also gets a verdict from its pace, in points a year (0.25 for the near step over two years, 0.33 for the core step, 0.30 for the reach step), against the change in health's share over the five years to the base year: first the country's own change, then the income-group median and top quarter of the same change. A step within the country's own pace is "within own past pace"; one within the median "within the typical peer pace"; one within the top quarter a "reach"; and one above all of these a "stretch". The chart names comparators from the income group: the two peers whose rise is nearest 1.5 points from above, and the two largest rises left, leaving out rises above 5 points as likelier reclassifications.
+
+```{r slide-f05-ladder}
+# Fixed wording of the slide that carries digits: the source of the ladder
+TEMPLATE_B <- c(TEMPLATE_B, "World Bank team \\(2026\\)")
+
+F05_VALUES <- function(lcu, tag = NULL) {
+  k <- make_kit(lcu)
+  out <- c()
+  if (!is.null(tag)) out["Annex tag"] <- paste("Annex", tag)
+  if (!PROJ$ready) {
+    out["Lead"] <- "The base-year health share is not published, so the ladder cannot be valued."
+    out["Message"] <- "Not available: no health share or fiscal space projection for this country."
+    return(list(values = out))
+  }
+  b_year <- PROJ$base$year
+  s0 <- PROJ$share$base
+  ghe0 <- PROJ$base$ghe_pc
+  LA <- PROJ$ladder
+  per_point <- if (s0 > 0) ghe0 / s0 else NA_real_
+  # each step: its share, its value per person at its horizon, and its verdict
+  steps <- LADDER |>
+    mutate(
+      year = ifelse(h > 0, PROJ$start + h, b_year),
+      share = s0 + step,
+      value = ifelse(h > 0, PROJ$rows$prio[match(PROJ$start + h, PROJ$rows$year)], NA_real_),
+      trend = ifelse(h > 0, PROJ$rows$trend[match(PROJ$start + h, PROJ$rows$year)], ghe0),
+      verdict = vapply(LA$verdicts, function(v) if (is.null(v)) NA_character_ else v$text, "")
+    )
+  reach <- steps[4, ]
+  name_own <- sent_name(ISO)
+  against <- if (is.finite(LA$own)) {
+    paste0(
+      ", against a change of <b>", signed_num(LA$own, 2), "</b> points in ", name_own, " from ",
+      LA$y0, " to ", LA$y1,
+      if (is.finite(LA$median)) paste0(" and ", signed_num(LA$median, 2), " at the ", ADJ, " median") else ""
+    )
+  } else {
+    ""
+  }
+  out["Lead"] <- strip_tags(first_fit(c(
+    paste0(
+      "Health took <b>", num(s0, 1, suffix = "%"), "</b> of government spending in ", b_year,
+      "; the health priority ladder's +1.5 points by ", reach$year, " add <b>",
+      k$pp(k$conv(reach$value, b_year)), "</b> per person", against, "."
+    ),
+    paste0(
+      "Health took <b>", num(s0, 1, suffix = "%"), "</b> of government spending in ", b_year,
+      "; +1.5 points by ", reach$year, " add <b>", k$pp(k$conv(reach$value, b_year)),
+      "</b> per person",
+      if (is.finite(LA$own)) {
+        paste0("; ", name_own, " moved <b>", signed_num(LA$own, 2), "</b> points from ", LA$y0, " to ", LA$y1)
+      } else {
+        ""
+      },
+      "."
+    )
+  )))
+  # the four cards
+  for (i in seq_len(nrow(steps))) {
+    s <- steps[i, ]
+    when <- if (s$key == "protect") {
+      paste0("Keep today's share (", b_year, ")")
+    } else {
+      paste0(
+        "+", num(s$step, 1), " point", if (s$step == 1) "" else "s", " ",
+        sub("within ", "in ", s$when)
+      )
+    }
+    value_text <- if (s$key == "protect") {
+      paste0(k$pp(k$conv(ghe0, b_year)), " per person in ", b_year)
+    } else {
+      paste0("+", k$pp(k$conv(s$value, b_year)), " per person in ", s$year)
+    }
+    verdict_text <- if (!is.na(s$verdict)) {
+      s$verdict
+    } else {
+      paste0("Passive scenario to ", reach$year, ": ", k$pp(k$conv(reach$trend, b_year)))
+    }
+    out[paste("Card", i)] <- paste(s$label, num(s$share, 1, suffix = "%"), when, value_text, verdict_text)
+  }
+  # the chart of five-year changes: the comparators, the country and the group median
+  chart_rows <- bind_rows(
+    tibble(label = chart_name(LA$stretch$iso3), value = LA$stretch$change, kind = "peer"),
+    tibble(label = chart_name(LA$reach$iso3), value = LA$reach$change, kind = "peer"),
+    if (is.finite(LA$own)) tibble(label = chart_name(ISO), value = LA$own, kind = "country"),
+    if (is.finite(LA$median)) {
+      median_label <- paste(ADJ_CAP, "median")
+      tibble(label = if (nchar(median_label) <= 26) median_label else "Income-group median", value = LA$median, kind = "median")
+    }
+  )
+  has_chart <- nrow(LA$reach) > 0 || nrow(LA$stretch) > 0 || is.finite(LA$own)
+  chart_rows <- chart_rows[order(-chart_rows$value), ]
+  if (has_chart) {
+    out["Chart heading"] <- paste0(
+      "Change in health's share of government spending, ", LA$y0, " to ", LA$y1
+    )
+    for (i in seq_len(nrow(chart_rows))) {
+      out[paste("Chart row", i)] <- paste(chart_rows$label[i], signed_num(chart_rows$value[i], 2))
+    }
+    out["Reach line"] <- "+1.5"
+    out["Chart axis"] <- paste0("Change in health's share, ", LA$y0, " to ", LA$y1, ", points")
+  } else {
+    out["Chart message"] <- "No past change in the health share is published for this country or its comparators."
+  }
+  if (is.finite(LA$own)) {
+    out["Side 1"] <- paste0(
+      cap_first(name_own), "'s own pace from ", LA$y0, " to ", LA$y1, " was ", num(LA$own_pace, 2),
+      " points a year; the ladder asks about 0.3 a year."
+    )
+  }
+  out["Side 2"] <- paste0(
+    LA$reached, " of ", LA$n_peers, " ", ADJ, " peers raised their share by 1.5 points or more over those five years."
+  )
+  if (is.finite(per_point)) {
+    out["Side 3"] <- paste0(
+      "Each point of the share is worth ", k$pp(k$conv(per_point, b_year)), " per person at the ",
+      b_year, " budget."
+    )
+  }
+  out["Note"] <- paste0(
+    "Values per person: the step times the passive path of the fiscal space slide. ",
+    if (k$lcu) k$note else "US$ at base-year prices", ".",
+    if (!HAS_LCU) paste0(" ", FALLBACK_NOTE) else ""
+  )
+  list(values = out, steps = steps, chart = if (has_chart) chart_rows else NULL, ladder = LA)
+}
+F05_MAIN <- F05_VALUES(LCU_MAIN)
+slide_values[[POS[["f05"]]]] <- F05_MAIN$values
+knitr::kable(tibble::enframe(slide_values[[POS[["f05"]]]], name = "What the slide prints", value = "Value"))
+
+if (!is.null(F05_MAIN$steps)) {
+  # the four steps of the ladder, valued per person and checked against the past
+  k <- make_kit(LCU_MAIN)
+  cards <- F05_MAIN$steps |>
+    transmute(
+      Step = label,
+      `Health share` = num(share, 1, suffix = "%"),
+      Change = ifelse(key == "protect", paste0("Keep today's share (", PROJ$base$year, ")"), paste0("+", num(step, 1), " points ", sub("within ", "in ", when))),
+      `Per person` = ifelse(key == "protect", k$pp(k$conv(PROJ$base$ghe_pc, PROJ$base$year)), paste0("+", k$pp(k$conv(value, PROJ$base$year)))),
+      Verdict = ifelse(is.na(verdict), "", verdict)
+    )
+  print(knitr::kable(cards))
+}
+if (!is.null(F05_MAIN$chart)) {
+  # the five-year changes of the country, the group median and the named comparators
+  chart_data <- F05_MAIN$chart |>
+    mutate(label = factor(label, levels = rev(label)))
+  ggplot(chart_data, aes(value, label, fill = kind)) +
+    geom_col(width = 0.6) +
+    geom_vline(xintercept = max(LADDER$step), colour = WB[["gold"]], linetype = "dashed") +
+    geom_text(aes(label = signed_num(value, 2)), hjust = -0.1, size = 3.8) +
+    scale_fill_manual(
+      values = c(country = WB[["teal"]], median = WB[["muted"]], peer = WB[["grey"]]),
+      guide = "none"
+    ) +
+    scale_x_continuous(expand = expansion(mult = c(0.05, 0.15))) +
+    labs(
+      title = paste0("Change in health's share of government spending, ", PROJ$ladder$y0, " to ", PROJ$ladder$y1),
+      x = paste0("Change in health's share, ", PROJ$ladder$y0, " to ", PROJ$ladder$y1, ", points"),
+      y = NULL
+    ) +
+    theme_deck()
+}
+```
+
 ## 14. How much additional fiscal space could be mobilised?
 
 Projected changes in government health expenditure per person from `r if (PROJ$ready) PROJ$base$year else "the base year"` are expressed in `r CUR_NAME` at constant 2023 prices. Contributions are attributed to economic growth, the overall size of government expenditure, and changes in the health budget share. The passive scenario holds health prioritisation constant while incorporating projected macro-fiscal trends. The illustrative scenario increases the health budget share by one percentage point annually beginning in 2027, subject to the specified ceiling. This increment is a scenario assumption, not an assessment of political or fiscal feasibility. Peer benchmarks are fixed at the base year; actual peer spending may also grow over the projection period.
@@ -5369,6 +5537,17 @@ if (LCU_MAIN) {
   F04_ANNEX <- F04_VALUES(FALSE, tag = DECK$annex[DECK$key == "f04-usd"])
   slide_values[[POS[["f04-usd"]]]] <- F04_ANNEX$values
   knitr::kable(tibble::enframe(slide_values[[POS[["f04-usd"]]]], name = "What the slide prints", value = "Value"))
+}
+```
+
+## Annex A7. Health priority ladder in US dollars
+
+```{r slide-f05-annex-usd}
+# the same slide in US$ at base-year prices; the steps, the verdicts and the comparators do not change
+if (LCU_MAIN) {
+  F05_ANNEX <- F05_VALUES(FALSE, tag = DECK$annex[DECK$key == "f05-usd"])
+  slide_values[[POS[["f05-usd"]]]] <- F05_ANNEX$values
+  knitr::kable(tibble::enframe(slide_values[[POS[["f05-usd"]]]], name = "What the slide prints", value = "Value"))
 }
 ```
 
