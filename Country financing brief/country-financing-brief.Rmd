@@ -4075,6 +4075,191 @@ knitr::kable(tibble::enframe(slide_values[[SLOT[["q02"]]]], name = "What the sli
 if (!is.null(SLIDE6$main$plot)) print(SLIDE6$main$plot)
 ```
 
+## 13. How close is the country to universal health coverage?
+
+*Where does `r SENT` stand on the two dimensions of universal health coverage, service coverage and financial protection, against its region and income peers?*
+
+The slide sets the UHC service coverage index (higher is better) against financial hardship (lower is better). Every country in the region and income peer groups enters at its latest hardship survey since 2000 and at or before 2023, paired with the coverage index of the same year. The country's earlier surveys since 2000 are joined to its latest one, so that its own path can be read. The medians of the two measures for the region and for the income group are marked as diamonds; a median is published only when at least eight countries report and they make up at least 70% of the group. The lead counts the peers with both higher coverage and less hardship than the country's latest pair; their survey years differ.
+
+```{r slide-13-path-to-uhc}
+P03_FROM <- 2000 # surveys since 2000, as on slide 12
+
+# every survey of every country paired with the coverage index of its year
+p03_pairs <- inner_join(
+  outc |> filter(id == "hardship", is.finite(value), year >= P03_FROM, year <= MAX_YEAR) |> select(iso3, year, y = value),
+  outc |> filter(id == "uhc", is.finite(value), year >= P03_FROM, year <= MAX_YEAR) |> select(iso3, year, x = value),
+  by = c("iso3", "year")
+) |>
+  arrange(iso3, year)
+p03_last <- p03_pairs |>
+  group_by(iso3) |>
+  slice_max(year, n = 1) |>
+  ungroup()
+p03_path <- filter(p03_pairs, iso3 == ISO)
+p03_own <- if (nrow(p03_path) > 0) p03_path[nrow(p03_path), ] else NULL
+
+# the peers: members of the region or the income group (the country excluded) with a pair
+p03_peers <- p03_last |>
+  filter(iso3 %in% union(AG_REGION$members, AG_INCOME$members), iso3 != ISO) |>
+  mutate(region = iso3 %in% AG_REGION$members, income = iso3 %in% AG_INCOME$members)
+# the median of both measures for a group, over its members' latest pairs, by the publication rule
+p03_median <- function(group) {
+  pairs <- p03_last[match(group$members, p03_last$iso3), ]
+  reported <- sum(is.finite(pairs$x))
+  published <- reported >= 8 && reported / length(group$members) >= 0.7
+  list(
+    x = if (published) median(pairs$x, na.rm = TRUE) else NA_real_,
+    y = if (published) median(pairs$y, na.rm = TRUE) else NA_real_,
+    n = reported, N = length(group$members), label = group$label
+  )
+}
+p03_region <- p03_median(AG_REGION)
+p03_income <- p03_median(AG_INCOME)
+p03_better <- if (!is.null(p03_own)) filter(p03_peers, x > p03_own$x, y < p03_own$y) else p03_peers[0, ]
+p03_uhc_latest <- outc |>
+  filter(iso3 == ISO, id == "uhc", is.finite(value), year >= P03_FROM, year <= MAX_YEAR) |>
+  slice_max(year, n = 1)
+p03_surveys <- sum(outc$iso3 == ISO & outc$id == "hardship" & is.finite(outc$value) & outc$year >= P03_FROM & outc$year <= MAX_YEAR)
+
+p03_n0 <- function(x) num(x, 0)
+p03_p1 <- function(x) num(x, 1, suffix = "%")
+
+# the lead: the longest of two wordings that fits two lines
+if (is.null(p03_own)) {
+  p03_lead <- if (p03_surveys > 0) {
+    paste0(
+      "No hardship survey for ", SENT_CAP, " since ", P03_FROM,
+      " matches a published service coverage year, so the point is not shown."
+    )
+  } else {
+    paste0(
+      "No household survey of financial hardship is published for ", SENT,
+      if (nrow(p03_uhc_latest) > 0) paste0("; the UHC service coverage index was <b>", p03_n0(p03_uhc_latest$value), "</b> in ", p03_uhc_latest$year) else "",
+      "."
+    )
+  }
+} else {
+  head <- paste0(
+    "In ", p03_own$year, ", ", SENT, " combined a service coverage index of <b>", p03_n0(p03_own$x),
+    "</b> with <b>", p03_p1(p03_own$y), "</b> of people in financial hardship"
+  )
+  tail <- paste0(
+    "; <b>", nrow(p03_better), NBSP, "of", NBSP, nrow(p03_peers),
+    "</b> region and income peers had both higher coverage and less hardship."
+  )
+  p03_lead <- Find(lead_fits, c(paste0(head, tail), paste0(head, "."))) %||% paste0(head, ".")
+}
+p03_lead <- gsub("<[^>]+>", "", p03_lead)
+
+# the sentences beside the chart: the medians, the move since the first survey on the path, and
+# a newer coverage index than the latest survey
+p03_says <- c()
+medians_text <- function(m) {
+  if (is.finite(m$x) && is.finite(m$y)) paste(p03_n0(m$x), "and", p03_p1(m$y))
+}
+parts <- c()
+if (!is.null(medians_text(p03_region))) parts <- c(parts, paste(p03_region$label, medians_text(p03_region)))
+if (!is.null(medians_text(p03_income))) parts <- c(parts, paste(paste0(ADJ, " countries"), medians_text(p03_income)))
+if (length(parts) > 0) {
+  p03_says <- c(p03_says, paste0("Medians of coverage and hardship: ", paste(parts, collapse = "; "), "."))
+}
+if (!is.null(p03_own) && nrow(p03_path) > 1) {
+  f <- p03_path[1, ]
+  coverage_move <- if (p03_own$x - f$x >= 1) "rose" else if (f$x - p03_own$x >= 1) "fell" else "held"
+  hardship_move <- if (p03_own$y - f$y >= 0.5) "rose" else if (f$y - p03_own$y >= 0.5) "fell" else "held"
+  coverage_text <- if (coverage_move == "held") {
+    paste0("coverage held at about ", p03_n0(p03_own$x))
+  } else {
+    paste0("coverage ", coverage_move, " from ", p03_n0(f$x), " to ", p03_n0(p03_own$x))
+  }
+  hardship_text <- if (hardship_move == "held") {
+    paste0("hardship held at about ", p03_p1(p03_own$y))
+  } else {
+    paste0("hardship ", hardship_move, " from ", p03_p1(f$y), " to ", p03_p1(p03_own$y))
+  }
+  p03_says <- c(p03_says, paste0("From ", f$year, " to ", p03_own$year, ", ", coverage_text, " and ", hardship_text, "."))
+}
+if (!is.null(p03_own) && nrow(p03_uhc_latest) > 0 && p03_uhc_latest$year > p03_own$year) {
+  gap_years <- p03_uhc_latest$year - p03_own$year
+  p03_says <- c(p03_says, paste0(
+    "The coverage index was ", p03_n0(p03_uhc_latest$value), " in ", p03_uhc_latest$year,
+    "; the latest hardship survey is from ", p03_own$year, ", ", gap_years, " ", ifelse(gap_years == 1, "year", "years"), " earlier."
+  ))
+}
+if (is.null(p03_own) && nrow(p03_peers) == 0) p03_says <- c(p03_says, "Too few peers have a survey to draw the comparison.")
+p03_says <- head(p03_says, 3)
+
+out <- c(Lead = p03_lead)
+if (!is.null(p03_own)) {
+  out["Country label"] <- paste0(pu_short(ISO, 18), ", ", p03_own$year)
+  if (nrow(p03_path) > 1) out["First survey on the path"] <- as.character(p03_path$year[1])
+}
+out["Legend, region"] <- AG_REGION$label
+out["Legend, income"] <- paste("Other", ADJ, "countries")
+out["Footnote"] <- paste0(
+  "Each dot shows a peer country's latest hardship survey (", P03_FROM, " to ", MAX_YEAR,
+  ") and UHC service coverage index for the same year; ", poss(SENT), " earlier surveys are joined to the latest survey. ",
+  "Diamonds: group medians. Labels: ISO country codes, where they fit."
+)
+for (i in seq_along(p03_says)) out[paste("Sentence", i)] <- p03_says[i]
+out["Source"] <- paste(
+  "WHO and World Bank, UHC global monitoring report 2025 (service coverage index, SDG 3.8.1;",
+  "financial hardship, SDG 3.8.2, 2025 definition), via WHO Global Health Observatory;",
+  "latest survey per country."
+)
+slide_values[[SLOT[["p03"]]]] <- out
+knitr::kable(tibble::enframe(slide_values[[SLOT[["p03"]]]], name = "What the slide prints", value = "Value"))
+
+# The figure: every peer at its latest survey, the group medians as diamonds, and the country's
+# path from its first survey to its latest. We label the 14 peers nearest the country, those of
+# its region first, with their ISO codes.
+if (nrow(p03_peers) > 0 || nrow(p03_path) > 0) {
+  nearest <- if (!is.null(p03_own)) {
+    p03_peers |> arrange(desc(region), sqrt((x - p03_own$x)^2 + ((y - p03_own$y) * 1.5)^2)) |> head(14)
+  } else {
+    head(p03_peers, 14)
+  }
+  medians <- bind_rows(
+    tibble(x = p03_region$x, y = p03_region$y, kind = "Region median"),
+    tibble(x = p03_income$x, y = p03_income$y, kind = "Income median")
+  ) |>
+    filter(is.finite(x), is.finite(y))
+  p <- ggplot(p03_peers, aes(x, y)) +
+    geom_point(aes(colour = region), size = 2.2) +
+    scale_colour_manual(values = c(`TRUE` = WB[["muted"]], `FALSE` = WB[["faint"]]), guide = "none") +
+    geom_text_repel(
+      data = nearest, aes(label = iso3), family = "Open Sans", size = 3, colour = WB[["muted"]],
+      min.segment.length = 0, max.overlaps = Inf, seed = 1
+    ) +
+    geom_point(data = medians, aes(shape = kind), size = 4.5, colour = WB[["ink"]], fill = WB[["ink"]], show.legend = TRUE) +
+    scale_shape_manual(values = c(`Region median` = 23, `Income median` = 5)) +
+    scale_x_continuous(limits = c(NA, 100)) +
+    scale_y_continuous(limits = c(0, NA)) +
+    labs(
+      title = paste0("Financial hardship against the UHC service coverage index, ", SENT),
+      subtitle = "Each dot is a peer's latest survey; diamonds are group medians",
+      x = "UHC service coverage index (higher is better)",
+      y = "Financial hardship, % of people (lower is better)"
+    ) +
+    theme_deck()
+  if (nrow(p03_path) > 0) {
+    p <- p +
+      geom_path(data = p03_path, colour = WB[["teal"]], linewidth = 0.9) +
+      geom_point(data = p03_path[-nrow(p03_path), ], shape = 21, fill = "white", colour = WB[["teal"]], size = 3) +
+      geom_point(data = p03_own, colour = WB[["teal"]], size = 4.5) +
+      geom_text_repel(
+        data = bind_rows(
+          mutate(p03_own, label = paste0(pu_short(ISO, 18), ", ", year), face = "bold"),
+          if (nrow(p03_path) > 1) mutate(p03_path[1, ], label = as.character(year), face = "plain")
+        ),
+        aes(label = label, fontface = face), family = "Open Sans", size = 3.4, colour = WB[["dark"]],
+        box.padding = 0.6, min.segment.length = 0, max.overlaps = Inf, seed = 1
+      )
+  }
+  print(p)
+}
+```
+
 ## 14. Are financing and health performance improving together?
 
 Trends for `r SHORT` are assessed against the `r ADJ` group median over the period used for the public spending decomposition. Four indicators are considered: indexed government health expenditure, premature NCD mortality, under-five mortality, and the UHC service coverage index. The comparison identifies current performance relative to peers and whether the respective gaps have narrowed or widened; financial hardship is examined using the first and last available surveys within the period. Health outcomes may respond to financing changes only after a delay, and premature NCD mortality data end in 2021. These descriptive trends cannot establish whether spending changes caused observed health outcomes.
