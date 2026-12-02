@@ -56,7 +56,10 @@ group_labels <- rbind(
   data.frame(grouping = "income", key = unlist(ig$keys),
              label = unlist(ig$labels[unlist(ig$keys)]), adjective = unlist(ig$adjectival[unlist(ig$keys)])),
   data.frame(grouping = "wb_region", key = names(meta$regions$wb$labels),
-             label = unlist(meta$regions$wb$labels), adjective = NA_character_)
+             label = unlist(meta$regions$wb$labels), adjective = NA_character_),
+  # the WHO regions, which the at-a-glance slide uses where a World Bank region has fewer than 8 countries
+  data.frame(grouping = "who_region", key = names(meta$regions$who$labels),
+             label = unlist(meta$regions$who$labels), adjective = NA_character_)
 )
 rownames(group_labels) <- NULL
 save(group_labels, "group_labels")
@@ -318,3 +321,30 @@ cover_credits <- data.frame(iso3 = names(cr), artist = vapply(cr, function(x) ch
                             licence = vapply(cr, function(x) chr(x$license), ""))
 rownames(cover_credits) <- NULL
 save(cover_credits, "cover_credits")
+
+# ---- the published parts of financial hardship (country-profile/data/v3/hardship_parts.json) ------------
+# WHO Global Health Observatory, SDG 3.8.2 (2025 definition): the total share of people in hardship and its
+# two parts, impoverishing and large spending, one row per country and survey year; a part the WHO does not
+# publish for that survey stays missing
+hp <- rd("country-profile", "data", "v3", "hardship_parts.json")$countries
+hardship_parts <- do.call(rbind, lapply(names(hp), function(iso) {
+  yrs <- names(hp[[iso]])
+  data.frame(iso3 = iso, year = as.integer(yrs),
+             total = vapply(hp[[iso]], function(p) num(p$total), 0),
+             impov = vapply(hp[[iso]], function(p) num(p$impov), 0),
+             large = vapply(hp[[iso]], function(p) num(p$large), 0))
+}))
+rownames(hardship_parts) <- NULL
+save(hardship_parts, "hardship_parts")
+
+# ---- the SDG health targets (health-outcomes/data/outcomes.json, targets$sdg) ---------------------------
+# the four targets the site's outcome data hold, as the site states them: an absolute value (under-five and
+# neonatal mortality), a reference value (maternal mortality) or a fraction of a baseline year (premature NCD
+# mortality: one-third below its 2015 level, factor 2/3)
+tg <- oc$targets$sdg
+sdg_targets <- do.call(rbind, lapply(names(tg), function(id) {
+  x <- tg[[id]]
+  data.frame(id = id, type = chr(x$type), value = num(x$value), baseline = num(x$baseline),
+             factor = num(x$factor), year = as.integer(x$year), label = chr(x$label))
+}))
+save(sdg_targets, "sdg_targets")
