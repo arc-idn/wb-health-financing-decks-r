@@ -1973,6 +1973,303 @@ SLOT <- c(
 if (!LCU_MAIN) {
   SLOT[c("o01", "o02", "o03", "o04", "q01", "f02")] <- 25:30
 }
+
+# The two published parts of financial hardship (WHO GHO), read here for the slides that show them
+hardship_parts <- readRDS("data/hardship_parts.rds")
+
+# The country's name in running sentences. The deck puts "the" before some names ("the
+# Philippines") and uses a short form for a few long ones; no standard function knows either
+# list, so we keep both here. The chart labels use ALIAS above; the sentences use this.
+SENT_ALIAS <- c(
+  PSE = "West Bank and Gaza", VCT = "St. Vincent and the Grenadines", TZA = "Tanzania",
+  COD = "DR Congo", PRK = "DPR Korea", LAO = "Lao PDR", GBR = "United Kingdom",
+  USA = "United States", RUS = "Russia", IRN = "Iran", VEN = "Venezuela", BOL = "Bolivia",
+  SYR = "Syria", KOR = "Korea, Rep.", MDA = "Moldova", FSM = "Micronesia", NLD = "Netherlands",
+  TUR = "T\u00fcrkiye", CZE = "Czechia"
+)
+WITH_THE <- paste0(
+  "^(Philippines|Netherlands|United States|United Kingdom|Gambia|Bahamas|Comoros|Maldives|",
+  "Seychelles|Solomon Islands|Marshall Islands|Cook Islands|Central African Republic|",
+  "Dominican Republic|United Arab Emirates|Russian Federation|Republic of |Democratic Republic|",
+  "Syrian Arab Republic|Lao PDR|DR Congo|DPR Korea|Czech Republic|Kyrgyz Republic|",
+  "Slovak Republic)"
+)
+SENT <- if (ISO %in% names(SENT_ALIAS)) unname(SENT_ALIAS[ISO]) else SHORT
+if (!ISO %in% names(SENT_ALIAS)) SENT <- trimws(sub("\\s*\\(.*\\)\\s*$", "", NAME))
+SENT <- ifelse(grepl(WITH_THE, SENT), paste("the", SENT), SENT)
+SENT_CAP <- paste0(toupper(substr(SENT, 1, 1)), substring(SENT, 2))
+```
+
+## 4. How does the country compare with its peers?
+
+*On twenty indicators, how does `r SENT` compare with the median of its region and of its income group?*
+
+The slide gives an overview before any analysis. Twenty indicators sit in four panels: health outcomes and service coverage, financial protection, health financing, and the macro-fiscal setting. For each indicator we take the country's latest value at or before 2023 and its year. We then take the median of the country's region and the median of its income group in that year, each including the country, and publish a median only when at least eight countries report and they make up at least 70% of the group. A region with fewer than eight countries is replaced by the WHO region. A traffic light compares the country with each median: green at or better, yellow worse by up to 10% of the median, red worse by more. The trend is the compound yearly change over about ten years, in real terms for amounts per person, and in percentage points a year for the fiscal balance. The lead counts the indicators at or better than the median and names the two widest gaps, each measured against the interquartile range of the income group so that gaps on different scales can be ranked.
+
+```{r slide-04-at-a-glance}
+# The twenty indicators. src is the data frame we read the series from; dir is +1 when higher is
+# better; dec the decimals printed; real the constant-price series behind the trend; survey a
+# measure taken from household surveys; chg "pp" a trend in points a year; floor the smallest
+# yellow band; gap the noun the lead uses.
+AG <- tibble::tribble(
+  ~panel, ~id, ~src, ~label, ~dir, ~dec, ~real, ~survey, ~chg, ~floor, ~gap,
+  1, "life", "out", "Life expectancy, years", 1, 1, NA, FALSE, "rel", 0, "life expectancy",
+  1, "u5", "out", "Under-5 deaths per 1,000", -1, 0, NA, FALSE, "rel", 0, "under-five mortality",
+  1, "maternal", "out", "Maternal deaths per 100,000", -1, 0, NA, FALSE, "rel", 0, "maternal mortality",
+  1, "ncd", "out", "Premature NCD deaths, %", -1, 1, NA, FALSE, "rel", 0, "premature NCD mortality",
+  1, "uhc", "out", "Service coverage index", 1, 0, NA, FALSE, "rel", 0, "service coverage",
+  1, "dtp", "out", "DTP3 immunisation, %", 1, 0, NA, FALSE, "rel", 0, "immunisation",
+  1, "births", "out", "Skilled birth attendance, %", 1, 0, NA, TRUE, "rel", 0, "skilled birth attendance",
+  2, "hardship", "out", "Financial hardship, %", -1, 1, NA, TRUE, "rel", 0, "financial hardship",
+  2, "impov", "parts", "Impoverishing spending, %", -1, 1, NA, TRUE, "rel", 0, "impoverishing health spending",
+  2, "oops_che", "fin", "Out-of-pocket share, %", -1, 0, NA, FALSE, "rel", 0, "out-of-pocket spending",
+  3, "che_ppp_pc", "fin", "Health spending per person", 1, 0, "che", FALSE, "rel", 0, "health spending per person",
+  3, "gghed_ppp_pc", "fin", "Health budget per person", 1, 0, "gghe", FALSE, "rel", 0, "government health spending per person",
+  3, "gghed_gdp", "fin", "Health budget, % of GDP", 1, 1, NA, FALSE, "rel", 0, "government health spending as a share of GDP",
+  3, "gghed_gge", "fin", "Health share of the budget, %", 1, 1, NA, FALSE, "rel", 0, "health's share of government spending",
+  3, "gghed_che", "fin", "Government share, %", 1, 0, NA, FALSE, "rel", 0, "the government share of health spending",
+  3, "ext_che", "fin", "External share, %", -1, 0, NA, FALSE, "rel", 0, "reliance on external financing",
+  4, "gdp_ppp_pc", "gdp", "GDP per person, Int$", 1, 0, "gdp", FALSE, "rel", 0, "GDP per person",
+  4, "rev", "weo", "Revenue, % of GDP", 1, 1, NA, FALSE, "rel", 0, "government revenue",
+  4, "exp", "weo", "Spending, % of GDP", 1, 1, NA, FALSE, "rel", 0, "government spending",
+  4, "bal", "weo", "Fiscal balance, % of GDP", 1, 1, NA, FALSE, "pp", 0.5, "the fiscal balance"
+)
+AG_PANELS <- c(
+  "Health outcomes and service coverage", "Financial protection",
+  "Health financing (amounts per person in Int$)", "Macro-fiscal (general government)"
+)
+AG_SURVEY_FROM <- 2000 # survey measures: each country's latest survey since 2000
+AG_LAG <- 3 # annual series: a member's latest value up to three years before the country's
+AG_SPAN <- 10 # the trend runs over about ten years
+
+# One series for every country: country, year and value, from 1990 to the reference year.
+# The IMF series count as actual only up to the year the IMF marks as the last actual one.
+ag_series <- function(src, indicator) {
+  series <- switch(src,
+    out = outc |> filter(id == indicator) |> select(iso3, year, value),
+    parts = hardship_parts |> transmute(iso3, year, value = impov),
+    fin = fin |> filter(code == indicator) |> select(iso3, year, value),
+    gdp = fin_wide |> transmute(iso3, year, value = ifelse(che_gdp > 0, che_ppp_pc * 100 / che_gdp, NA)),
+    weo = imf_weo |>
+      filter(year <= coalesce(last_actual, MAX_YEAR)) |>
+      transmute(iso3, year, value = switch(indicator, rev = revenue, exp = expenditure, bal = balance))
+  )
+  filter(series, is.finite(value), year >= 1990, year <= MAX_YEAR)
+}
+# the constant-price series behind a trend: health spending per person in constant 2023 US$,
+# the government part of it, and GDP per person in constant 2023 US$
+ag_real <- function(kind) {
+  real <- switch(kind,
+    che = transmute(fin_wide, iso3, year, value = che_usd2023_pc),
+    gghe = transmute(fin_wide, iso3, year, value = che_usd2023_pc * gghed_che * 0.01),
+    gdp = transmute(fin_wide, iso3, year, value = ifelse(che_gdp > 0, che_usd2023_pc * 100 / che_gdp, NA))
+  )
+  filter(real, is.finite(value), year >= 1990, year <= MAX_YEAR)
+}
+
+# each member's latest value in a window of years (NA where a member has none)
+ag_latest <- function(series, members, from, to) {
+  found <- series |>
+    filter(iso3 %in% members, year >= from, year <= to) |>
+    group_by(iso3) |>
+    slice_max(year, n = 1) |>
+    ungroup()
+  found$value[match(members, found$iso3)]
+}
+
+# The two peer groups: the income group and the World Bank region, each with the country
+# included. A region with fewer than eight countries (South Asia, North America) or none is
+# replaced by the WHO region.
+AG_INCOME <- list(label = INC_LABEL, adjective = ADJ, members = INC_MEMBERS)
+AG_REGION <- NULL
+wb_members <- countries$iso3[countries$wb_region == REG]
+if (REG != "not_classified" && length(wb_members) >= 8) {
+  AG_REGION <- list(label = REG, members = wb_members, kind = "wb")
+} else {
+  who_label <- filter(group_labels, grouping == "who_region", key == CTRY$who_region)$label
+  AG_REGION <- list(
+    label = paste("WHO", who_label), kind = "who",
+    members = countries$iso3[countries$who_region == CTRY$who_region]
+  )
+}
+
+# the publication rule (at least 8 reporting countries and 70% of the members) for one group
+ag_stat <- function(values, members) {
+  reported <- values[is.finite(values)]
+  published <- length(reported) >= 8 && length(reported) / length(members) >= 0.7
+  list(
+    value = if (published) median(reported) else NA_real_,
+    q1 = if (length(reported) > 0) unname(quantile(reported, 0.25)) else NA_real_,
+    q3 = if (length(reported) > 0) unname(quantile(reported, 0.75)) else NA_real_
+  )
+}
+
+# the traffic light: green at or better than the median, yellow worse by at most 10% of it (or
+# the floor), red worse by more
+ag_light <- function(value, median_value, dir, floor = 0) {
+  if (!is.finite(value) || !is.finite(median_value)) {
+    return("none")
+  }
+  worse <- if (dir > 0) median_value - value else value - median_value
+  if (worse <= 1e-9) {
+    "green"
+  } else if (worse <= max(0.1 * abs(median_value), floor)) {
+    "yellow"
+  } else {
+    "red"
+  }
+}
+
+# the yearly change: compound % a year, or points a year for the fiscal balance. A survey
+# measure starts from its latest earlier survey three to fifteen years before; other series
+# from ten years before, else the first value five to ten years before.
+ag_trend <- function(series, end_year, survey, kind) {
+  end <- series[series$year == end_year, ]
+  if (nrow(end) == 0) {
+    return(NA_real_)
+  }
+  earlier <- filter(series, year < end_year)
+  if (survey) {
+    candidates <- filter(earlier, year >= end_year - 15, year <= end_year - 3)
+    start <- candidates[which.max(candidates$year), ]
+  } else {
+    start <- series[series$year == end_year - AG_SPAN, ]
+    if (nrow(start) == 0) {
+      candidates <- filter(series, year > end_year - AG_SPAN, year <= end_year - 5)
+      start <- candidates[which.min(candidates$year), ]
+    }
+  }
+  if (nrow(start) == 0) {
+    return(NA_real_)
+  }
+  years <- end_year - start$year
+  if (kind == "pp") {
+    return((end$value - start$value) / years)
+  }
+  if (!(start$value > 0) || !(end$value > 0)) {
+    return(NA_real_)
+  }
+  ((end$value / start$value)^(1 / years) - 1) * 100
+}
+
+# the rows of the slide, one per indicator
+ag_rows <- lapply(seq_len(nrow(AG)), function(i) {
+  spec <- AG[i, ]
+  all_series <- ag_series(spec$src, spec$id)
+  own <- all_series |>
+    filter(iso3 == ISO, year >= if (spec$survey) AG_SURVEY_FROM else 1990) |>
+    slice_max(year, n = 1)
+  reference <- if (nrow(own) > 0) own$year else MAX_YEAR
+  window <- if (spec$survey) c(AG_SURVEY_FROM, MAX_YEAR) else c(reference - AG_LAG, reference)
+  stat_of <- function(group) {
+    ag_stat(ag_latest(all_series, group$members, window[1], window[2]), group$members)
+  }
+  region <- stat_of(AG_REGION)
+  income <- stat_of(AG_INCOME)
+  value <- if (nrow(own) > 0) own$value else NA_real_
+  real_series <- if (is.na(spec$real)) all_series else ag_real(spec$real)
+  trend <- if (nrow(own) > 0) {
+    ag_trend(filter(real_series, iso3 == ISO), own$year, spec$survey, spec$chg)
+  } else {
+    NA_real_
+  }
+  list(
+    spec = spec, value = value, year = if (nrow(own) > 0) own$year else NA_integer_,
+    region = region, income = income, trend = trend,
+    light_region = ag_light(value, region$value, spec$dir, spec$floor),
+    light_income = ag_light(value, income$value, spec$dir, spec$floor)
+  )
+})
+
+# A value as the table prints it: a whole number below 10 gets one decimal, as does any value
+# the indicator prints with one
+ag_fmt <- function(spec, x) {
+  digits <- ifelse(spec$dec == 0 && is.finite(x) && abs(x) < 10 && x != 0, 1, spec$dec)
+  ifelse(is.finite(x), num(x, digits), "n/a")
+}
+# a trend with its sign: no decimal from 10 a year up, a percent sign unless in points
+ag_fmt_trend <- function(rate, kind) {
+  digits <- ifelse(abs(rate) >= 10, 0, 1)
+  ifelse(is.finite(rate), num(rate, digits, suffix = ifelse(kind == "pp", "", "%"), plus = TRUE), "n/a")
+}
+# how far below the income median a red light is, in interquartile ranges, so that gaps on
+# different scales can be ranked
+ag_spread <- function(row) {
+  if (!is.finite(row$value) || !is.finite(row$income$value)) {
+    return(NA_real_)
+  }
+  worse <- if (row$spec$dir > 0) row$income$value - row$value else row$value - row$income$value
+  iqr <- if (is.finite(row$income$q3) && is.finite(row$income$q1)) row$income$q3 - row$income$q1 else 0
+  worse / ifelse(iqr > 0, iqr, max(abs(row$income$value), 1))
+}
+
+# The lead. Lights against the income median and the region median are counted; the two widest
+# red gaps against the income median are named. The deck keeps the longest of three wordings
+# that fit two lines (a width estimate: 0.48 em a letter, 0.53 em in bold, at 27 px, with a 6%
+# margin).
+n_income <- sum(vapply(ag_rows, function(r) r$light_income != "none", TRUE))
+n_region <- sum(vapply(ag_rows, function(r) r$light_region != "none", TRUE))
+ok_income <- sum(vapply(ag_rows, function(r) r$light_income == "green", TRUE))
+ok_region <- sum(vapply(ag_rows, function(r) r$light_region == "green", TRUE))
+red_rows <- Filter(function(r) r$light_income == "red", ag_rows)
+red_spread <- vapply(red_rows, ag_spread, 0)
+red_rows <- red_rows[order(-red_spread, seq_along(red_spread))[is.finite(red_spread[order(-red_spread, seq_along(red_spread))])]]
+widest <- vapply(head(red_rows, 2), function(r) r$spec$gap, "")
+lead_fits <- function(text) {
+  bold_text <- paste(regmatches(text, gregexpr("<b>.*?</b>", text))[[1]], collapse = "")
+  bold_chars <- nchar(gsub("</?b>", "", bold_text))
+  plain_chars <- nchar(gsub("<[^>]+>", "", text)) - bold_chars
+  (plain_chars * 0.48 + bold_chars * 0.53) * 27 * 1.06 <= 2 * 1320
+}
+NBSP <- " "
+by_income <- if (n_income > 0) {
+  paste0(
+    "the ", ADJ, " median on <b>", ok_income, NBSP, "of", NBSP, n_income, "</b> indicators"
+  )
+}
+by_region <- if (n_region > 0) {
+  paste0("the regional median on <b>", ok_region, NBSP, "of", NBSP, n_region, "</b>")
+}
+gaps_text <- if (length(widest) > 0) {
+  paste0("; the widest gaps are in ", paste(widest, collapse = " and "))
+} else if (!is.null(by_income) && ok_income < n_income) {
+  "; none is more than 10% worse than it"
+} else {
+  ""
+}
+both <- paste(c(by_income, by_region), collapse = " and ")
+variants <- c(
+  paste0(SENT_CAP, " is at or better than ", both, gaps_text, "."),
+  paste0(SENT_CAP, " is at or better than ", c(by_income, by_region)[1], gaps_text, "."),
+  paste0(SENT_CAP, " is at or better than ", both, ".")
+)
+lead <- Find(lead_fits, variants)
+if (is.null(lead)) {
+  lead <- paste0(SENT_CAP, " is at or better than ", c(by_income, by_region)[1], ".")
+}
+lead <- gsub("<[^>]+>", "", lead)
+
+out <- c(Lead = lead)
+for (panel in 1:4) {
+  out[paste("Panel", panel)] <- paste0(panel, ". ", AG_PANELS[panel])
+  for (row in Filter(function(r) r$spec$panel == panel, ag_rows)) {
+    label <- row$spec$label
+    out[paste(label, "label")] <- label
+    out[paste(label, "year")] <- ifelse(is.finite(row$year), as.character(row$year), "")
+    out[paste(label, "country")] <- ag_fmt(row$spec, row$value)
+    out[paste(label, "region")] <- ag_fmt(row$spec, row$region$value)
+    out[paste(label, "income")] <- ag_fmt(row$spec, row$income$value)
+    out[paste(label, "trend")] <- ag_fmt_trend(row$trend, row$spec$chg)
+  }
+}
+out["Legend"] <- paste0(
+  "Medians of ", AG_REGION$label, " (region) and ", sub("-income$", " income", ADJ),
+  " (income):"
+)
+out["Legend, yellow"] <- "worse by up to 10%"
+out["Footnote, year"] <- "Year: each country's latest year; medians for that year (survey measures: latest survey since 2000)."
+slide_values[[SLOT[["p01"]]]] <- out
+knitr::kable(tibble::enframe(slide_values[[SLOT[["p01"]]]], name = "What the slide prints", value = "Value"))
 ```
 
 ## 6. What constrains government health spending?
@@ -2628,8 +2925,6 @@ NO_PPP_6 <- LCU_MAIN && !is.finite(PROT_PPP$country$spending) &&
 
 # We build slide 12 with spending in constant 2023 PPP dollars, and the same slide in constant
 # 2023 US$ for annex A3 (slide 27)
-hardship_parts <- readRDS("data/hardship_parts.rds") # the two published parts of the hardship
-
 SLIDE6 <- list()
 versions <- if (LCU_MAIN) c("main", "annex") else "main"
 for (version in versions) {

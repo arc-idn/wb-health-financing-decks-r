@@ -56,7 +56,10 @@ group_labels <- rbind(
   data.frame(grouping = "income", key = unlist(ig$keys),
              label = unlist(ig$labels[unlist(ig$keys)]), adjective = unlist(ig$adjectival[unlist(ig$keys)])),
   data.frame(grouping = "wb_region", key = names(meta$regions$wb$labels),
-             label = unlist(meta$regions$wb$labels), adjective = NA_character_)
+             label = unlist(meta$regions$wb$labels), adjective = NA_character_),
+  # the WHO regions, which the at-a-glance slide uses where a World Bank region has fewer than 8 countries
+  data.frame(grouping = "who_region", key = names(meta$regions$who$labels),
+             label = unlist(meta$regions$who$labels), adjective = NA_character_)
 )
 rownames(group_labels) <- NULL
 save(group_labels, "group_labels")
