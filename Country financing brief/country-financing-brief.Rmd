@@ -7210,6 +7210,218 @@ if (!is.null(Q11_MAIN$ordered)) {
 }
 ```
 
+## 3. Bottom line up front
+
+The key messages come first in the deck and quote six later slides: the fiscal constraint (slide 6), the drivers of past change (slide 8), the SDG health targets (slide 5), financial protection (slide 12), the health priority ladder (slide 21) and the external financing projection (slide 10). We therefore build this slide last in the notebook, from the results of those slides, and give each point the slide number it comes from, read from the position table. A point is left out when the slide it quotes has nothing to say for the country. Each point is a finding in bold, a sentence of detail, and the slide in brackets.
+
+```{r slide-k01-bottom-line}
+# Fixed wording of the slide that carries digits
+TEMPLATE_B <- c(TEMPLATE_B, "\\+0\\.5 point\\)", "\\+1 point\\)")
+
+K01_NAMES <- c(rev = "revenue mobilisation", stance = "fiscal stance", spend = "government spending")
+# "a, b and c": the deck's list of names
+k01_list <- function(x) knitr::combine_words(x, and = " and ", oxford_comma = FALSE)
+k01_points <- list()
+# one point: the finding, its detail without the final full stop, and the slide it comes from
+k01_add <- function(key, finding, detail) {
+  slide <- SLOT[[key]]
+  if (is.null(slide) || is.na(slide) || is.null(finding) || is.null(detail)) {
+    return(invisible(NULL))
+  }
+  k01_points[[length(k01_points) + 1]] <<- paste0(
+    finding, " ", sub("\\.$", "", detail), " (slide ", slide, ")."
+  )
+  invisible(NULL)
+}
+
+# 1. The main fiscal constraint of the decomposition (slide 6): revenue mobilisation, fiscal stance
+#    or the size of government spending, with the figures as the slide prints them
+if (isTRUE(Q09$ready) && isTRUE(Q09$peer_ok)) {
+  if (is.na(Q09$binding)) {
+    k01_add(
+      "q09", "No fiscal budget step meets the binding constraint test.",
+      paste0(
+        "No fiscal step is over 5% below the income-group median. Health reprioritisation is ",
+        "assessed separately."
+      )
+    )
+  } else {
+    binding_step <- Q09$steps[Q09$steps$step == Q09$binding, ]
+    if (is.finite(binding_step$value) && is.finite(binding_step$median)) {
+      shown <- function(x) if (Q09$binding == "stance") num(x, 1) else pct_txt(x, 2)
+      figures <- if (Q09$binding == "stance") {
+        paste0(
+          "government spending of ", shown(binding_step$value), " times revenue, against ",
+          shown(binding_step$median), " at the income-group median"
+        )
+      } else {
+        paste0(
+          if (Q09$binding == "rev") "revenue" else "government spending", " of ",
+          shown(binding_step$value), " of GDP, against ", shown(binding_step$median),
+          " at the income-group median"
+        )
+      }
+      k01_add(
+        "q09", paste0(cap_first(K01_NAMES[[Q09$binding]]), " is the main fiscal constraint."),
+        paste0(
+          "In ", Q09$year, ", ", SHORT_NAME, " had ", figures,
+          "; health's share of government spending is assessed separately."
+        )
+      )
+    }
+  }
+}
+
+# 2. What drove the change in government health spending (slide 8): the yearly change and the
+#    three contributions of the decomposition
+if (!is.null(TR$dec) && is.finite(TR$dec[["total"]])) {
+  contribution <- function(x) paste0(ifelse(x >= 0, "+", "-"), num(abs(x), 1), "%")
+  parts <- c(
+    "the economy" = TR$dec[["income"]],
+    "government spending as a share of GDP" = TR$dec[["pie"]],
+    "health's share of government spending" = TR$dec[["slice"]]
+  )
+  if (all(is.finite(parts))) {
+    k01_add(
+      "a3",
+      paste0(
+        "Real government health spending per person ", ifelse(TR$dec[["total"]] >= 0, "rose", "fell"),
+        " ", num(abs(TR$dec[["total"]]), 1), "% a year from ", TR$window$y0, " to ", TR$window$y1, "."
+      ),
+      paste0(
+        "Annual contributions: ", k01_list(paste(names(parts), contribution(parts))),
+        "; the decomposition shows where the change came from, not why."
+      )
+    )
+  }
+}
+
+# 3. The SDG health targets (slide 5): how many are met, on track or off track
+sdg_known <- Filter(function(r) r$status != "na", sdg_rows)
+if (length(sdg_known) > 0) {
+  k01_status <- vapply(sdg_known, function(r) r$status, "")
+  k01_nouns <- function(status) vapply(sdg_known[k01_status %in% status], function(r) r$spec$noun, "")
+  k01_counts <- c(sum(k01_status == "met"), sum(k01_status == "on"), sum(k01_status == "off"))
+  k01_verbs <- c("has met", "is on track for", "is off track for")
+  some <- if (length(sdg_known) == length(sdg_rows)) "" else " with data"
+  if (sum(k01_counts > 0) == 1) {
+    head_text <- paste0(
+      SHORT_NAME, " ", k01_verbs[k01_counts > 0], " all ", length(sdg_known),
+      " SDG health targets for 2030", some, "."
+    )
+  } else {
+    head_text <- paste0(
+      SHORT_NAME, " ",
+      k01_list(paste(k01_verbs[k01_counts > 0], k01_counts[k01_counts > 0])), " of ",
+      length(sdg_known), " SDG health targets for 2030", some, "."
+    )
+  }
+  on_or_met <- c(k01_nouns("met"), k01_nouns("on")) # the met targets first, as the deck lists them
+  detail <- if (k01_counts[3] > 0) {
+    paste0(
+      "At the recent pace, off track for: ", k01_list(k01_nouns("off")),
+      if (length(on_or_met) > 0) paste0("; met or on track: ", k01_list(on_or_met)) else "", "."
+    )
+  } else {
+    paste0("Met or on track for: ", k01_list(on_or_met), "; paths to 2030 are illustrative, not forecasts.")
+  }
+  k01_add("o05", head_text, detail)
+}
+
+# 4. Financial protection (slide 12): the survey rate and the typical rate at the same spending
+protection <- PROT_PPP$country
+if (!is.na(protection$measure) && is.finite(protection$value) && is.finite(protection$expected) &&
+  is.finite(protection$spending)) {
+  measure <- if (protection$measure == "hardship") {
+    "faced financial hardship from health costs"
+  } else {
+    "spent more than 10% of the household budget on health"
+  }
+  k01_add(
+    "q02", paste0(pct_txt(protection$value), " of people ", measure, " in ", protection$year, "."),
+    paste0(
+      "At this level of government health spending, the typical rate was ",
+      pct_txt(protection$expected), "."
+    )
+  )
+}
+
+# 5. The health priority ladder (slide 21): the value of the steps, and how the largest compares
+#    with the past
+if (isTRUE(F05_MAIN$ladder$y1 > 0) && !is.null(F05_MAIN$steps)) {
+  k <- make_kit(LCU_MAIN)
+  ladder_steps <- F05_MAIN$steps
+  near <- ladder_steps[2, ]
+  core <- ladder_steps[3, ]
+  reach <- ladder_steps[4, ]
+  if (all(is.finite(c(near$value, core$value, reach$value)))) {
+    step_value <- function(s) k$pp(k$conv(s$value, PROJ$base$year))
+    reach_verdict <- PROJ$ladder$verdicts[["reach"]]
+    pace_say <- if (is.null(reach_verdict)) {
+      NULL
+    } else if (reach_verdict$key == "none" && grepl("^No past", reach_verdict$text)) {
+      "has no past pace to compare with"
+    } else {
+      c(
+        own = "is within the country's own past pace",
+        typical = "is within the income-group median pace",
+        reach = "matches the income group's top-quarter pace",
+        stretch = "is faster than most countries in the income group achieved",
+        none = "is above the country's own past pace"
+      )[[reach_verdict$key]]
+    }
+    k01_add(
+      "f05",
+      paste0(
+        "A 1.5-point rise in health's share of government spending by ", reach$year,
+        " would add ", step_value(reach), " per person."
+      ),
+      paste0(
+        "Earlier steps on the health priority ladder add ", step_value(near), " per person by ",
+        near$year, " (+0.5 point) and ", step_value(core), " by ", core$year, " (+1 point)",
+        if (!is.null(pace_say)) paste0("; the 1.5-point step ", pace_say) else "", "."
+      )
+    )
+  }
+}
+
+# 6. External financing (slide 10): the out-of-pocket share if external financing falls by a fifth
+if (isTRUE(f06$ready) && nrow(f06$rows) >= 2) {
+  first_year <- f06$rows[1, ]
+  last_year_row <- f06$rows[nrow(f06$rows), ]
+  direction <- if (last_year_row$pct_oop > first_year$pct_oop + 0.05) {
+    "rise"
+  } else if (last_year_row$pct_oop < first_year$pct_oop - 0.05) {
+    "fall"
+  } else {
+    "stay"
+  }
+  k01_add(
+    "f06",
+    paste0(
+      "If external financing falls 20% by ", last_year_row$year,
+      ", the out-of-pocket share of health spending is projected to ",
+      if (direction == "stay") {
+        paste0("stay near ", pct_txt(first_year$pct_oop))
+      } else {
+        paste0(direction, " from ", pct_txt(first_year$pct_oop), " to ", pct_txt(last_year_row$pct_oop))
+      }, "."
+    ),
+    paste0(
+      "In this illustrative accounting projection, external financing's share falls from ",
+      pct_txt(first_year$pct_ext), " to ", pct_txt(last_year_row$pct_ext), "."
+    )
+  )
+}
+
+out <- unlist(k01_points)
+if (length(out) == 0) out <- "Key findings are unavailable for this profile."
+names(out) <- paste("Point", seq_along(out))
+out["Source"] <- "The country profile slides named in brackets; each slide gives its sources and methods."
+slide_values[[SLOT[["k01"]]]] <- out
+show_values(SLOT[["k01"]])
+```
+
 ## Annex. Introduction
 
 The slide introduces the annex and lists each annex slide with its number, in the labels of the contents slide.
