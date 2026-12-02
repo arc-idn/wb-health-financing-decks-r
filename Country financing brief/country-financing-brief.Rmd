@@ -2841,11 +2841,11 @@ knitr::kable(tibble::enframe(slide_values[[SLOT[["q02"]]]], name = "What the sli
 if (!is.null(SLIDE6$main$plot)) print(SLIDE6$main$plot)
 ```
 
-## 7. Are financing and health performance improving together?
+## 14. Are financing and health performance improving together?
 
 Trends for `r SHORT` are assessed against the `r ADJ` group median over the period used for the public spending decomposition. Four indicators are considered: indexed government health expenditure, premature NCD mortality, under-five mortality, and the UHC service coverage index. The comparison identifies current performance relative to peers and whether the respective gaps have narrowed or widened; financial hardship is examined using the first and last available surveys within the period. Health outcomes may respond to financing changes only after a delay, and premature NCD mortality data end in 2021. These descriptive trends cannot establish whether spending changes caused observed health outcomes.
 
-```{r slide-07-direction}
+```{r slide-14-direction}
 out <- c()
 # Spending growth over the window: government health spending when it splits into its parts,
 # else health spending from all sources
@@ -2857,7 +2857,7 @@ if (!is.null(TR$dec)) {
 } else if (!is.null(TR$che)) {
   growth <- TR$che$value
   growth_median <- TR$che$median
-  what <- "real health spending per capita from all sources"
+  what <- "real current health spending per person"
 }
 if (is.na(growth)) {
   out["Lead"] <- paste0(
@@ -2870,13 +2870,13 @@ if (is.na(growth)) {
   if (is.finite(growth_median)) {
     median_direction <- if (growth_median >= 0) "increase" else "decline"
     versus_median <- paste0(
-      ", compared with a median annual ", median_direction, " of ",
-      num(abs(growth_median), 1), "% among ", ADJ, " countries"
+      ", against a median ", median_direction, " of ",
+      num(abs(growth_median), 1), "% a year among ", ADJ, " countries"
     )
   }
   out["Lead"] <- paste0(
     "From ", window_start, " to ", window_end, ", ", what, " ", direction, " by ",
-    num(abs(growth), 1), "% annually", versus_median, "."
+    num(abs(growth), 1), "% a year", versus_median, "."
   )
 }
 out["Median countries"] <- paste0("median (", length(INC_MEMBERS), " countries)")
@@ -2928,7 +2928,9 @@ if (n_shown > 0) {
 # the first and the latest survey of financial hardship inside the window
 hardship_row <- filter(TR$rows, id %in% "hardship")
 if (nrow(hardship_row) == 0) {
-  out["Financial hardship"] <- paste0("since ", window_start, ", so its direction is not known")
+  out["Financial hardship"] <- paste0(
+    "since ", window_start, ", so the direction of financial hardship is not known"
+  )
 } else if (hardship_row$verdict == "oneSurvey") {
   out["Financial hardship"] <- paste0(
     "One survey of financial hardship since ", window_start, " (",
