@@ -2010,6 +2010,47 @@ slide_values[[2]] <- out
 knitr::kable(tibble::enframe(slide_values[[2]], name = "What the slide prints", value = "Value"))
 ```
 
+We also fix how the deck names a country in its sentences. The deck uses a short list of names (Lao PDR, Tanzania, West Bank and Gaza), the name without its bracketed part, and the ISO code when that is still longer than 24 characters; in a few sentences it adds "the" (the Philippines). The setup chunk keeps the earlier rule for the slides above, so we write the deck's present rule once here for the slides of this part.
+
+```{r names-v3}
+# short names of the deck's sentences (the setup chunk's ALIAS plus two more)
+SENT_ALIAS <- c(ALIAS, PSE = "West Bank and Gaza", VCT = "St. Vincent and the Grenadines")
+CNAME <- if (ISO %in% names(SENT_ALIAS)) SENT_ALIAS[[ISO]] else SHORT # the country in a sentence
+
+# names that take "the" in a running sentence
+THE_PATTERN <- paste0(
+  "^(Philippines|Netherlands|United States|United Kingdom|Gambia|Bahamas|Comoros|Maldives|",
+  "Seychelles|Solomon Islands|Marshall Islands|Cook Islands|Central African Republic|",
+  "Dominican Republic|United Arab Emirates|Russian Federation|Republic of |Democratic Republic|",
+  "Syrian Arab Republic|Lao PDR|DR Congo|DPR Korea|Czech Republic|Kyrgyz Republic|",
+  "Slovak Republic)"
+)
+# the deck's second list of short names, used for comparators on charts and in sentences
+LADDER_ALIAS <- c(
+  PSE = "West Bank and Gaza", CAF = "Central African Rep.", COD = "DR Congo",
+  COG = "Congo, Rep.", VCT = "St Vincent", KNA = "St Kitts and Nevis", LCA = "St Lucia",
+  STP = "Sao Tome", FSM = "Micronesia"
+)
+bare_name <- function(x) trimws(sub("\\s*\\(.*\\)\\s*$", "", x))
+# a country's name in a running sentence, with "the" where English uses it
+sent_name <- function(iso) {
+  full <- countries$name[match(iso, countries$iso3)]
+  listed <- if (iso %in% names(LADDER_ALIAS)) LADDER_ALIAS[[iso]] else full
+  n <- if (iso %in% names(SENT_ALIAS)) SENT_ALIAS[[iso]] else bare_name(listed)
+  ifelse(grepl(THE_PATTERN, n), paste0("the ", n), n)
+}
+# a country's name on a chart: the short name, or the ISO code when longer than 18 characters
+chart_name <- function(iso) {
+  if (iso %in% names(LADDER_ALIAS)) {
+    return(LADDER_ALIAS[[iso]])
+  }
+  n <- if (iso %in% names(SENT_ALIAS)) SENT_ALIAS[[iso]] else bare_name(countries$name[match(iso, countries$iso3)])
+  ifelse(nchar(n) <= 18, n, iso)
+}
+# the sentence with its first letter in capitals ("the Philippines" to "The Philippines")
+cap_first <- function(x) paste0(toupper(substr(x, 1, 1)), substring(x, 2))
+```
+
 ## 3. What constrains government health spending?
 
 *Which fiscal factors most constrain the expansion of public health expenditure?*
@@ -3143,53 +3184,38 @@ knitr::kable(tibble::enframe(slide_values[[8]], name = "What the slide prints", 
 if (!is.null(SLIDE8$main$plot)) print(SLIDE8$main$plot)
 ```
 
-## 9. Is the health workforce sufficient to support service delivery?
+## Health workforce and medicines
 
-Health workforce availability is assessed as the combined density of doctors, nurses, and midwives per 1,000 population, using years in which the relevant professional groups are reported together. Country estimates are compared with the `r ADJ` peer median and the WHO reference level of 4.45 health workers per 1,000 population, which is associated with achieving the median of twelve SDG tracer indicators. This threshold is a broad planning reference rather than a staffing requirement for individual facilities. Apparent changes over time may also reflect differences in reporting coverage, including the private sector or whether licensed rather than actively practising professionals are counted.
+Does the country have the health workforce it needs, and who pays for medicines? Health workforce availability is assessed as the combined density of doctors, nurses, and midwives per 1,000 population, using years in which the relevant professional groups are reported together. Country estimates are compared with the `r ADJ` peer median and the WHO reference level of 4.45 health workers per 1,000 population, which is associated with achieving the median of twelve SDG tracer indicators. This threshold is a broad planning reference rather than a staffing requirement for individual facilities. Apparent changes over time may also reflect differences in reporting coverage, including the private sector or whether licensed rather than actively practising professionals are counted.
 
-```{r slide-09-workforce}
+The right-hand side of the slide asks who paid for medicines bought outside a visit or a stay. Spending on medicines and other medical goods purchased outside consultations or inpatient stays (WHO health accounts category HC.5.1) is assessed as a share of `r poss(SHORT)` current health expenditure, and a pie chart shows who financed it in the latest year with a split of the payers. Medicines supplied during outpatient or inpatient care are included under the corresponding service category, so the measure does not capture total pharmaceutical expenditure. Private financing combines households, insurers, non-profit organisations, and businesses; available global data do not consistently isolate household out-of-pocket spending on medicines. Facility-level medicine availability data (SDG indicator 3.b.3) remain limited. We compute the workforce series and the medicine shares in the chunks above; the chunk below builds the slide's sentences and its two figures.
+
+```{r slide-wm01-workforce-medicines}
+# Fixed wording of the slide that carries digits: SDG indicator 3.b.3 in the source line
+TEMPLATE_B <- c("SDG 3\\.b\\.3")
+
+# densities print to two decimals below 10 and to one above
+dens <- function(x) ifelse(x < 10, num(x, 2), num(x, 1))
+PAYER <- c(pvt = "private sources", gov = "the government", ext = "external sources")
+PAYER_LABEL <- c(pvt = "Private sources", gov = "Government", ext = "External sources")
+# medicine shares print to one decimal below 10% and to the unit above
+share_pct <- function(x) paste0(num(x, ifelse(x < 10, 1, 0)), "%")
+
 out <- c()
+
+# the workforce side: the lead, the value labels of the chart and its note
 if (!WF$ready) {
-  # Doctors and nurses are never reported for the same year: we say so, with each figure on
-  # its own (two decimals below 10, one above)
-  published <- c()
-  if (nrow(phys_last) > 0) {
-    phys_digits <- if (phys_last$value < 10) 2 else 1
-    published <- c(published, paste0(
-      "doctors ", num(phys_last$value, phys_digits), " per 1,000 (", phys_last$year, ")"
-    ))
-  }
-  if (nrow(nurse_last) > 0) {
-    nurse_digits <- if (nurse_last$value < 10) 2 else 1
-    published <- c(published, paste0(
-      "nurses and midwives ", num(nurse_last$value, nurse_digits), " per 1,000 (",
-      nurse_last$year, ")"
-    ))
-  }
-  out["Message"] <- paste0(
-    "Doctors and nurses are not reported for the same year for ", SHORT, " up to ", MAX_YEAR,
+  # Doctors and nurses are never reported for the same year: we say so
+  WF_LEAD <- paste0(
+    "Doctors and nurses are not reported for the same year for ", CNAME, " up to ", MAX_YEAR,
     ", so the combined density cannot be compared."
   )
-  if (length(published) > 0) {
-    out["Published separately"] <- paste0(
-      "Published separately: ", knitr::combine_words(published, oxford_comma = FALSE), "."
-    )
-  }
+  out["Workforce message"] <- WF_LEAD
 } else {
   latest <- WF$latest
-  earlier <- WF$earlier
-  # densities print to two decimals below 10 and to one above
-  densities <- c(
-    value = latest$value,
-    median = latest$median,
-    phys = latest$phys,
-    nurse = latest$nurse,
-    earlier = if (is.null(earlier)) NA else earlier$value,
-    earlier_median = if (is.null(earlier)) NA else earlier$median
-  )
-  density_text <- ifelse(densities < 10, num(densities, 2), num(densities, 1))
+  density_text <- dens(c(value = latest$value, median = latest$median))
   if (!is.finite(latest$median)) {
-    versus_median <- paste0("the ", ADJ, " median is not published for that year")
+    versus_median <- paste0("the ", ADJ, " median is not published for the latest reported year")
   } else {
     position <- case_when(
       latest$value >= latest$median * 1.05 ~ "above",
@@ -3203,43 +3229,109 @@ if (!WF$ready) {
     latest$value >= WF_THRESHOLD * 0.8 ~ "just below",
     TRUE ~ "below"
   )
-  out["Lead"] <- paste0(
-    "In ", latest$year, ", ", SHORT, " had ", density_text[["value"]],
+  WF_LEAD <- paste0(
+    "In ", latest$year, ", ", CNAME, " had ", density_text[["value"]],
     " doctors, nurses and midwives per 1,000 people, ", versus_median, ", and ",
     versus_threshold, " the WHO threshold of 4.45."
   )
+  out["Lead"] <- WF_LEAD
   out["Latest value on the chart"] <- density_text[["value"]]
   out["Threshold on the chart"] <- "4.45"
-  out["Figure note"] <- paste0("median of ", WF$N, " ", ADJ, " countries")
-  if (is.finite(latest$phys) && is.finite(latest$nurse)) {
-    out["Doctors, nurses and midwives"] <- paste0(
-      "Doctors ", density_text[["phys"]], "; nurses and midwives ", density_text[["nurse"]],
-      " per 1,000 (",
-      latest$year, ")."
-    )
-  }
-  if (!is.null(earlier)) {
-    direction <- case_when(
-      latest$value > earlier$value * 1.05 ~ "Up from",
-      latest$value < earlier$value * 0.95 ~ "Down from",
-      TRUE ~ "About the same as"
-    )
-    median_moved <- ""
-    if (is.finite(earlier$median) && is.finite(latest$median)) {
-      median_moved <- paste0(
-        "; the median moved from ", density_text[["earlier_median"]], " to ",
-        density_text[["median"]]
-      )
-    }
-    out["Earlier value"] <- paste0(
-      direction, " ", density_text[["earlier"]], " in ", earlier$year, median_moved, "."
-    )
-  }
+  out["Workforce note"] <- paste0(
+    "Doctors, nurses and midwives per 1,000 people. Dashed grey: median of ", WF$N, " ", ADJ,
+    " countries, each country's latest value in the five years to the year shown. Gold: WHO ",
+    "threshold for the SDG health targets (2016)."
+  )
 }
-slide_values[[9]] <- out
-knitr::kable(tibble::enframe(slide_values[[9]], name = "What the slide prints", value = "Value"))
 
-# The figure: the country's density, the income-group median and the WHO threshold
+# the medicines side
+if (!is.null(MED$avail)) {
+  avail_sentence <- paste0(
+    "WHO's facility measure found a core set of essential medicines available and affordable in ",
+    num(MED$avail$value, 0), "% of facilities (", MED$avail$year, ")."
+  )
+} else {
+  avail_sentence <- paste0(
+    "Global data do not show whether ", poss(CNAME), " facilities have essential medicines in stock."
+  )
+}
+PAYERS <- NULL # the payers of the latest year with a split, for the pie
+if (!MED$ready) {
+  MED_LEAD <- paste0(
+    "WHO health accounts do not publish spending on medicines for ", CNAME, " up to ", MAX_YEAR,
+    ", nor who pays for medicines."
+  )
+  out["Medicines message"] <- MED_LEAD
+  out["Availability"] <- avail_sentence
+} else {
+  last <- MED$last
+  opening <- paste0(
+    "In ", last$year, ", medicines bought from pharmacies and shops took ", share_pct(last$share),
+    " of current health spending",
+    if (is.finite(MED$median)) paste0(" (", ADJ, " median ", share_pct(MED$median), ")") else ""
+  )
+  # who paid the most: in the latest year, or in the latest year with a split
+  split_row <- if (is.finite(last$pvt)) last else MED$last_split
+  payers <- c()
+  if (!is.null(split_row)) {
+    payers <- c(pvt = split_row$pvt, gov = split_row$gov, ext = split_row$ext)
+  }
+  payers <- payers[is.finite(payers)]
+  top_payer <- names(payers)[which.max(payers)]
+  if (is.finite(last$pvt)) {
+    MED_LEAD <- paste0(
+      opening, "; ", PAYER[[top_payer]], " paid ", num(max(payers), 0),
+      "% of spending on those medicines."
+    )
+  } else if (length(payers) > 0) {
+    MED_LEAD <- paste0(
+      opening, "; in ", split_row$year, ", the latest year with a split, ",
+      PAYER[[top_payer]], " paid ", num(max(payers), 0), "% of spending on those medicines."
+    )
+  } else {
+    MED_LEAD <- paste0(opening, "; WHO health accounts do not show who paid.")
+  }
+  out["Medicines sentence"] <- MED_LEAD
+  # The pie: one slice for each payer above zero, clockwise from twelve o'clock; a slice of 12%
+  # or more carries its share, and the legend names every slice
+  if (!is.null(split_row)) {
+    PAYERS <- tibble(
+      payer = c("pvt", "gov", "ext"),
+      v = c(split_row$pvt, split_row$gov, split_row$ext)
+    ) |>
+      filter(is.finite(v), v > 0) |>
+      mutate(share = v / sum(v), label = PAYER_LABEL[payer])
+  }
+  if (!is.null(PAYERS) && nrow(PAYERS) > 0) {
+    for (i in seq_len(nrow(PAYERS))) {
+      out[paste("Legend:", PAYERS$label[i])] <- paste0(PAYERS$label[i], ": ", num(PAYERS$v[i], 0), "%")
+      if (PAYERS$share[i] >= 0.12) {
+        out[paste("Slice:", PAYERS$label[i])] <- paste0(num(PAYERS$v[i], 0), "%")
+      }
+    }
+  }
+  out["Availability"] <- avail_sentence
+  out["Medicines note"] <- paste0(
+    "Medicines and other medical non-durables bought outside a visit or a stay, mostly from ",
+    "pharmacies (WHO health accounts, HC.5.1)",
+    if (!is.null(PAYERS) && nrow(PAYERS) > 0) {
+      paste0(
+        "; payers in ", split_row$year,
+        ". Private sources: households, insurers, non-profits and firms."
+      )
+    } else {
+      "."
+    }
+  )
+}
+if (!WF$ready && MED$ready) out["Lead"] <- MED_LEAD
+if (!WF$ready && !MED$ready) {
+  out["Lead"] <- paste0("Workforce density and medicine spending are not published for ", CNAME, ".")
+}
+slide_values[[POS[["wm01"]]]] <- out
+knitr::kable(tibble::enframe(slide_values[[POS[["wm01"]]]], name = "What the slide prints", value = "Value"))
+
+# The workforce figure: the country's density, the income-group median and the WHO threshold
 if (WF$ready) {
   country_points <- WF$pts
   # we do not draw a line across a gap of more than three years
@@ -3260,7 +3352,7 @@ if (WF$ready) {
     scale_colour_manual(
       values = c(country = WB[["teal"]], median = WB[["muted"]], threshold = WB[["gold"]]),
       labels = c(
-        country = SHORT,
+        country = CNAME,
         median = paste(ADJ_CAP, "median"),
         threshold = "WHO threshold, 4.45"
       )
@@ -3273,124 +3365,29 @@ if (WF$ready) {
     ) +
     theme_deck()
 }
-```
 
-## 10. How accessible are essential medicines, and who finances them?
-
-Spending on medicines and other medical goods purchased outside consultations or inpatient stays (WHO health accounts category HC.5.1) is assessed as a share of `r poss(SHORT)` current health expenditure. Financing sources are distinguished where reported. Medicines supplied during outpatient or inpatient care are included under the corresponding service category, so the measure does not capture total pharmaceutical expenditure. Private financing combines households, insurers, non-profit organisations, and businesses; available global data do not consistently isolate household out-of-pocket spending on medicines. Facility-level medicine availability data (SDG 3.b.3) remain limited.
-
-```{r slide-10-medicines}
-PAYER <- c(pvt = "private sources", gov = "the government", ext = "external sources")
-# shares print to one decimal below 10% and to the unit above
-med_bars <- MED$bars |>
-  mutate(share_text = ifelse(share < 10, num(share, 1), num(share, 0)))
-median_digits <- if (isTRUE(MED$median < 10)) 1 else 0
-median_text <- num(MED$median, median_digits, suffix = "%")
-if (!is.null(MED$avail)) {
-  avail <- paste0(
-    "available and affordable in ", num(MED$avail$value, 0), "% of facilities (",
-    MED$avail$year, ")."
-  )
-} else {
-  avail <- paste0(
-    "Global data do not show whether ", poss(SHORT),
-    " facilities have essential medicines in stock."
-  )
-}
-
-out <- c()
-if (!MED$ready) {
-  out["Message"] <- paste0(
-    "WHO health accounts do not publish spending on medicines for ", SHORT, " up to ",
-    MAX_YEAR, ", nor who pays for them."
-  )
-  out["Availability"] <- avail
-} else {
-  last <- MED$last
-  opening <- paste0(
-    "In ", last$year, ", medicines bought from pharmacies and shops took ",
-    med_bars$share_text[nrow(med_bars)], "% of current health spending",
-    if (is.finite(MED$median)) paste0(" (", ADJ, " median ", median_text, ")") else ""
-  )
-  # who paid the most: in the latest year, or in the latest year with a split
-  split_row <- if (is.finite(last$pvt)) last else MED$last_split
-  payers <- c()
-  if (!is.null(split_row)) {
-    payers <- c(pvt = split_row$pvt, gov = split_row$gov, ext = split_row$ext)
-  }
-  payers <- payers[is.finite(payers)]
-  top_payer <- names(payers)[which.max(payers)]
-  if (is.finite(last$pvt)) {
-    out["Lead"] <- paste0(
-      opening, "; ", PAYER[[top_payer]], " paid ", num(max(payers), 0), "% of it."
-    )
-  } else if (length(payers) > 0) {
-    out["Lead"] <- paste0(
-      opening, "; in ", split_row$year, ", the latest year with a split, ",
-      PAYER[[top_payer]], " paid ", num(max(payers), 0), "% of it."
-    )
-  } else {
-    out["Lead"] <- paste0(opening, "; WHO health accounts do not show who paid.")
-  }
-  for (i in seq_len(nrow(med_bars))) {
-    out[paste("Bar", med_bars$year[i])] <- paste0(med_bars$share_text[i], "%")
-  }
-  if (is.finite(MED$median)) {
-    out["Median line"] <- paste(ADJ_CAP, "median", median_text)
-    out["Median note"] <- paste0(
-      "median of ", MED$n, " reporting ", ADJ, " countries, latest value ", MED$window[1],
-      " to ", MED$window[2]
-    )
-  }
-  out["Availability"] <- avail
-}
-slide_values[[10]] <- out
-knitr::kable(tibble::enframe(slide_values[[10]], name = "What the slide prints", value = "Value"))
-
-if (MED$ready) {
-  # each year's bar split by who paid, where the accounts say
-  by_payer <- med_bars |>
-    filter(is.finite(pvt)) |>
-    transmute(
-      year,
-      `Private sources` = share * pvt / 100,
-      Government = share * gov / 100,
-      `External sources` = share * ext / 100
-    ) |>
-    pivot_longer(-year, names_to = "payer", values_to = "v")
-  not_split <- med_bars |>
-    filter(!is.finite(pvt)) |>
-    transmute(year, payer = "Payer not reported", v = share)
-  payer_order <- c("External sources", "Government", "Private sources", "Payer not reported")
-  stacks <- bind_rows(by_payer, not_split) |>
-    mutate(payer = factor(payer, levels = payer_order))
-  p <- ggplot(stacks, aes(factor(year), v, fill = payer)) +
-    geom_col(width = 0.62) +
+# The medicines figure: a pie of the payers, the first slice from twelve o'clock, clockwise
+if (!is.null(PAYERS) && nrow(PAYERS) > 0) {
+  PAYERS$label <- factor(PAYERS$label, levels = unname(PAYER_LABEL))
+  ggplot(PAYERS, aes(x = "", y = v, fill = label)) +
+    geom_col(width = 1, colour = "white", position = position_stack(reverse = TRUE)) +
     geom_text(
-      data = med_bars,
-      aes(factor(year), share, label = paste0(share_text, "%")),
-      inherit.aes = FALSE, vjust = -0.5, fontface = "bold", size = 3.6
+      data = filter(PAYERS, share >= 0.12),
+      aes(label = paste0(num(v, 0), "%")),
+      position = position_stack(vjust = 0.5, reverse = TRUE),
+      colour = "white", fontface = "bold", size = 4.5
     ) +
+    coord_polar(theta = "y", start = 0) +
     scale_fill_manual(
       values = c(
-        "Private sources" = WB[["dark"]],
-        Government = WB[["teal"]],
-        "External sources" = WB[["grey"]],
-        "Payer not reported" = WB[["tint"]]
+        "Private sources" = WB[["dark"]], Government = WB[["teal"]],
+        "External sources" = WB[["grey"]]
       ),
       drop = TRUE
     ) +
-    scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, 0.2))) +
-    labs(
-      title = "Medicines bought outside a visit or a stay, % of current health spending",
-      x = NULL,
-      y = "% of current health spending"
-    ) +
-    theme_deck()
-  if (is.finite(MED$median)) {
-    p <- p + geom_hline(yintercept = MED$median, linetype = "dashed", colour = WB[["muted"]])
-  }
-  p
+    labs(title = paste0("Who paid for medicines bought outside a visit or a stay, ", split_row$year)) +
+    theme_void(base_family = "Open Sans") +
+    theme(legend.position = "right", plot.title = element_text(face = "bold", colour = WB[["dark"]]))
 }
 ```
 
@@ -4796,6 +4793,8 @@ TEMPLATE <- c(
   "more than 10% of their budget", "over 10% of the household budget",
   "The 2025 hardship measure", "the older 10% measure", "over 10% of budget"
 )
+# the fixed wording of the slides of this part (defined in their chunks)
+if (exists("TEMPLATE_B")) TEMPLATE <- c(TEMPLATE, TEMPLATE_B)
 mask <- function(x) {
   for (pattern in TEMPLATE) {
     x <- gsub(pattern, "\u00a7", x, perl = TRUE)

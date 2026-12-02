@@ -204,6 +204,22 @@ save(ghed_medicines, "ghed_medicines")
 medicine_availability <- rows("avail", "value")
 save(medicine_availability, "medicine_availability")
 
+# the same file's shares of every health care function (SHA 2011 HC.1 to HC.9), by financing source: "gov" = financed
+# by domestic general government, % of its health spending; "all" = all sources, % of current health expenditure
+fn_codes <- c("hc1", "hc2", "hc3", "hc4", "hc5", "hc6", "hc7", "hc9")
+ghed_functions <- do.call(rbind, lapply(names(sv), function(iso) {
+  do.call(rbind, lapply(sv[[iso]]$fn, function(p) {
+    do.call(rbind, lapply(c("gov", "all"), function(src) {
+      if (is.null(p[[src]])) return(NULL)
+      d <- data.frame(iso3 = iso, year = as.integer(p$year), source = src)
+      for (k in fn_codes) d[[k]] <- num(p[[src]][[k]])
+      d
+    }))
+  }))
+}))
+rownames(ghed_functions) <- NULL
+save(ghed_functions, "ghed_functions")
+
 # ---- health workforce (health-organization/data/health-inputs.json, WDI) -------------------------------
 hi <- rd("health-organization", "data", "health-inputs.json")$countries
 workforce <- do.call(rbind, lapply(names(hi), function(iso) {
