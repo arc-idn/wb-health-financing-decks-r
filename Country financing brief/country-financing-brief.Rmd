@@ -4652,7 +4652,7 @@ p03_surveys <- sum(
 )
 
 p03_n0 <- function(x) num(x, 0)
-p03_p1 <- function(x) num(x, 1, suffix = "%")
+p03_p1 <- function(x) pct_txt(x)
 
 # the lead: the longest of two wordings that fits two lines
 if (is.null(p03_own)) {
@@ -4681,8 +4681,8 @@ if (is.null(p03_own)) {
     "</b> with <b>", p03_p1(p03_own$y), "</b> of people in financial hardship"
   )
   tail <- paste0(
-    "; <b>", nrow(p03_better), NBSP, "of", NBSP, nrow(p03_peers),
-    "</b> region and income peers had both higher coverage and less hardship."
+    ", and <b>", nrow(p03_better), NBSP, "of", NBSP, nrow(p03_peers),
+    "</b> comparison countries had both higher coverage and less hardship."
   )
   p03_lead <- Find(lead_fits, c(paste0(head, tail), paste0(head, "."))) %||% paste0(head, ".")
 }
@@ -4738,7 +4738,7 @@ if (!is.null(p03_own) && nrow(p03_uhc_latest) > 0 && p03_uhc_latest$year > p03_o
   ))
 }
 if (is.null(p03_own) && nrow(p03_peers) == 0) {
-  p03_says <- c(p03_says, "Too few peers have a survey to draw the comparison.")
+  p03_says <- c(p03_says, "Too few countries in either group have a survey for comparison.")
 }
 p03_says <- head(p03_says, 3)
 
@@ -4750,10 +4750,9 @@ if (!is.null(p03_own)) {
 out["Legend, region"] <- AG_REGION$label
 out["Legend, income"] <- paste("Other", ADJ, "countries")
 out["Footnote"] <- paste0(
-  "Each dot shows a peer country's latest hardship survey (", P03_FROM, " to ", MAX_YEAR,
-  ") and UHC service coverage index for the same year; ", poss(SENT),
-  " earlier surveys are joined to the latest survey. ",
-  "Diamonds: group medians. Labels: ISO country codes, where they fit."
+  "Each dot pairs a comparison country's latest hardship survey (", P03_FROM, " to ", MAX_YEAR,
+  ") with the UHC service coverage index for that year. The line joins ", poss(SENT),
+  " earlier surveys to the latest. Diamonds show group medians. ISO codes appear where they fit."
 )
 for (i in seq_along(p03_says)) out[paste("Sentence", i)] <- p03_says[i]
 out["Source"] <- paste(
@@ -4920,12 +4919,12 @@ if (nrow(hardship_row) == 0) {
 } else if (hardship_row$verdict == "oneSurvey") {
   out["Financial hardship"] <- paste0(
     "One survey of financial hardship since ", window_start, " (",
-    num(hardship_row$latest, 1, suffix = "%"), " in ", hardship_row$latest_year, ")"
+    pct_txt(hardship_row$latest), " in ", hardship_row$latest_year, ")"
   )
 } else {
   out["Financial hardship"] <- paste0(
-    "from ", num(hardship_row$start, 1, suffix = "%"), " in ", hardship_row$start_year,
-    " to ", num(hardship_row$latest, 1, suffix = "%"), " in ", hardship_row$latest_year
+    "from ", pct_txt(hardship_row$start), " in ", hardship_row$start_year,
+    " to ", pct_txt(hardship_row$latest), " in ", hardship_row$latest_year
   )
 }
 if (!is.null(FALLBACK_NOTE)) {
