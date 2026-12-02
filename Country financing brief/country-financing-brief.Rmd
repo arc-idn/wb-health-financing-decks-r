@@ -1640,14 +1640,37 @@ if (PAY$present) {
 
 ## Fiscal space scenarios and potential benefits
 
-Fiscal projections begin with the expenditure identity in the latest base year. Country trajectories for real GDP per person and government expenditure as a share of GDP follow the October 2026 IMF World Economic Outlook. Where IMF projections are unavailable, historical growth is extrapolated; absent historical evidence, economic values are held constant. Under the passive scenario, health retains its base-year share of government expenditure. Under the illustrative prioritisation scenario, that share increases by one percentage point annually beginning in 2027, subject to a ceiling at the baseline upper quartile across countries. Results are reported for one-, three-, and five-year horizons after 2026. Changes are attributed sequentially to economic growth, aggregate government spending, and health prioritisation.
+Fiscal projections begin with the expenditure identity in the latest base year. Country trajectories for real GDP per person and government expenditure as a share of GDP follow the October 2026 IMF World Economic Outlook. Where IMF projections are unavailable, historical growth is extrapolated; absent historical evidence, economic values are held constant. Under the passive scenario, health retains its base-year share of government expenditure. Under the health priority ladder, the World Bank team's benchmark of 24 November 2026, that share stays at its base-year value through 2026 and then rises by 0.5 percentage point after one year, by 1 point after three years and by 1.5 points after five years (2027, 2029 and 2031). The ladder is a discussion benchmark rather than a forecast, so we check each step against the change in health's share of government spending that the country and its income-group peers recorded over the five years to the base year. Changes in government health spending per person are attributed sequentially to economic growth, aggregate government spending, and the health share.
 
 At the final projection horizon, additional annual health expenditure is calculated as the change in per capita government health spending multiplied by the projected population. Potential mortality benefits are illustrated using an expenditure-mortality elasticity of -0.13, reported in a meta-regression of 65 studies (Gallet and Doucouliagos, 2017), while other sources of health spending remain at their latest observed level. The economic valuation applies a full-income approach, using a statistical-life value of 160 times income per person before age 75 and a lower value at older ages (Lancet Commission on Investing in Health, 2024). These estimates illustrate possible magnitudes under simplified assumptions; they are not country-specific impact forecasts.
 
+Two further slides read the same projection. The income elasticity of health spending is the slope of an ordinary least squares fit of log current health spending per person on log GDP per person, in constant 2023 prices, over the country's own years from 2000 to the base year, with at least eight years; we compare it with the median of the same slope across the income group. The ladder check compares each step's pace, in points a year, first with the country's own pace and then with the income-group median and top quarter of the five-year change.
+
 ```{r projection-funding}
 VINTAGE <- 2026 # the IMF World Economic Outlook of October 2026
-HORIZONS <- c(1, 3, 5) # years after the start
-STEP <- 1 # the illustrative rise of health's share, points a year
+HORIZONS <- c(1, 3, 5) # years after the vintage year
+LAST_YEAR <- 2030 # the last year of the yearly projections
+PACE_YEARS <- 5 # the window of the past-pace check
+MAX_COMPARATOR_RISE <- 5 # a larger five-year rise is not named as a comparator
+# The health priority ladder: points added to health's share of government spending at each
+# horizon (h, years after the vintage year); "years" is the span the pace check divides by
+LADDER <- tibble(
+  key = c("protect", "near", "core", "reach"),
+  label = c("Protect", "Near term", "Core", "Reach or stretch"),
+  step = c(0, 0.5, 1, 1.5),
+  h = c(0, 1, 3, 5),
+  years = c(NA, 2, 3, 5),
+  when = c("keep today's share", "within 1 to 2 years", "within 3 years", "within 5 years")
+)
+
+# A statistic of a group with the website's reporting rule (at least 8 reporters and 70% of the
+# members), for quantiles other than the median
+peer_quantile <- function(values, p = 0.5) {
+  reported <- values[is.finite(values)]
+  too_few <- length(reported) < 8 || length(reported) / length(INC_MEMBERS) < 0.7
+  if (too_few) NA_real_ else unname(quantile(reported, p, type = 7))
+}
+
 PROJ <- list(ready = ID$ready && is.finite(ID$ghe_pc))
 if (PROJ$ready) {
   base_year <- ID$year # the base year of the identity
@@ -1657,6 +1680,7 @@ if (PROJ$ready) {
   PROJ$base <- list(
     year = base_year,
     ghe_pc = base_ghe,
+    gdp_pc = ID$gdp_pc,
     pop = if (is.finite(pop_thousands)) round(pop_thousands * 1000) else NA_real_
   )
   # the horizons count from 2026; a base year before 2019 counts them from itself
@@ -1664,81 +1688,167 @@ if (PROJ$ready) {
   PROJ$start <- projection_start
   years <- c(if (projection_start > base_year) projection_start, projection_start + HORIZONS)
 
-  # Growth and the budget as ratios to the base year. We use the IMF path when it covers every
-  # year with positive values, else past growth (slide 4's economy part), else no growth; the
-  # budget's share of GDP is otherwise held.
+  # An IMF series is usable when every year we need is published and above zero
   weo <- filter(imf_weo, iso3 == ISO)
-  gdp_path <- weo$gdp_pc_real[match(c(base_year, years), weo$year)]
-  spend_path <- weo$expenditure[match(c(base_year, years), weo$year)]
+  weo_at <- function(column, y) weo[[column]][match(y, weo$year)]
+  usable <- function(column) {
+    v <- weo_at(column, c(base_year, years))
+    nrow(weo) > 0 && all(is.finite(v) & v > 0)
+  }
+  # Growth as a ratio to the base year: the IMF path, else past growth (the drivers slide's
+  # economy part), else no growth. The budget's share of GDP follows the IMF path or is held.
   past_growth <- if (is.null(TR$dec)) NA_real_ else TR$dec[["income"]]
-  if (all(is.finite(gdp_path) & gdp_path > 0)) {
-    growth_ratio <- gdp_path[-1] / gdp_path[1]
-    last_ratio <- growth_ratio[length(growth_ratio)]
-    yearly_rate <- log(last_ratio) / (projection_start + 5 - base_year) * 100
-    PROJ$growth <- list(source = "weo", rate = yearly_rate)
-  } else if (is.finite(past_growth)) {
-    growth_ratio <- exp(past_growth / 100 * (years - base_year))
+  if (usable("gdp_pc_real")) {
+    growth_at <- function(y) weo_at("gdp_pc_real", y) / weo_at("gdp_pc_real", base_year)
     PROJ$growth <- list(
-      source = "past",
-      rate = past_growth,
-      y0 = TR$window$y0,
-      y1 = TR$window$y1
+      source = "weo",
+      rate = log(growth_at(projection_start + 5)) / (projection_start + 5 - base_year) * 100
     )
+  } else if (is.finite(past_growth)) {
+    growth_at <- function(y) exp(past_growth / 100 * (y - base_year))
+    PROJ$growth <- list(source = "past", rate = past_growth, y0 = TR$window$y0, y1 = TR$window$y1)
   } else {
-    growth_ratio <- rep(1, length(years))
+    growth_at <- function(y) rep(1, length(y))
     PROJ$growth <- list(source = "none", rate = NA_real_)
   }
-  # the budget's share of GDP, as a ratio to the base year
-  if (all(is.finite(spend_path) & spend_path > 0)) {
-    budget_ratio <- spend_path[-1] / spend_path[1]
+  if (usable("expenditure")) {
+    spend_at <- function(y) ID$gge_gdp * weo_at("expenditure", y) / weo_at("expenditure", base_year)
     PROJ$budget <- "weo"
   } else {
-    budget_ratio <- rep(1, length(years))
+    spend_at <- function(y) rep(ID$gge_gdp, length(y))
     PROJ$budget <- "held"
   }
   PROJ$imf_actual <- if (nrow(weo) > 0) weo$last_actual[1] else NA_real_
 
-  # Health's share is held to the start year, then rises one point a year, never above the
-  # share that a quarter of all countries exceed (the world's upper quartile in the base year).
-  # It is held when it is already there.
-  world <- gstats |>
-    filter(grouping == "global", key == "world", code == "gghed_gge", year == base_year)
-  world_ok <- nrow(world) > 0 && !world$suppressed && is.finite(world$q3)
-  share_cap <- if (world_ok) world$q3 else NA_real_
-  capped <- is.finite(share_cap) && base_share >= share_cap
-  share <- base_share + STEP * (years - projection_start)
-  if (is.finite(share_cap)) {
-    share <- pmin(share, share_cap)
+  # Health's share: held to the start year, then the ladder's step of the horizon
+  share_at <- function(y) {
+    step <- LADDER$step[match(y - projection_start, LADDER$h)]
+    ifelse(y <= projection_start, base_share, base_share + ifelse(is.na(step), 0, step))
   }
-  share[years <= projection_start | capped] <- base_share
-  PROJ$share <- list(
-    base = base_share,
-    ceiling = share_cap,
-    capped = capped,
-    at = setNames(share, years)
-  )
+  PROJ$share <- list(base = base_share, at = setNames(share_at(years), years))
 
   # the change from the base year, split in a fixed order: growth, then the budget, then the
   # health share
-  trend <- base_ghe * growth_ratio * budget_ratio
-  priority <- trend * (share / base_share)
-  PROJ$rows <- data.frame(
-    year = years,
-    h = years - projection_start,
-    trend = trend,
-    priority = priority,
-    share = share,
-    growth = base_ghe * (growth_ratio - 1),
-    budget = base_ghe * growth_ratio * (budget_ratio - 1),
-    prio = priority - trend
-  )
+  PROJ$rows <- tibble(year = years) |>
+    mutate(
+      h = year - projection_start,
+      g = growth_at(year),
+      budget_ratio = spend_at(year) / ID$gge_gdp,
+      share = share_at(year),
+      trend = base_ghe * g * budget_ratio,
+      priority = trend * share / base_share,
+      growth = base_ghe * (g - 1),
+      budget = base_ghe * g * (budget_ratio - 1),
+      prio = priority - trend
+    )
+  # the passive path for every year from the base year to the last horizon, in US$ at base-year
+  # prices: GDP per person, government spending, % of GDP, government health spending per person
+  PROJ$yearly <- tibble(year = base_year:(projection_start + max(HORIZONS))) |>
+    mutate(
+      g = growth_at(year),
+      gge_gdp = spend_at(year),
+      usable = is.finite(g) & is.finite(gge_gdp) & g > 0 & gge_gdp > 0 &
+        (PROJ$growth$source != "weo" | is.finite(weo_at("gdp_pc_real", year))) &
+        (PROJ$budget != "weo" | is.finite(weo_at("expenditure", year))),
+      gdp_pc = ifelse(usable, ID$gdp_pc * g, NA_real_),
+      gge_gdp = ifelse(usable, gge_gdp, NA_real_),
+      share = base_share,
+      ghe = ifelse(usable, base_ghe * g * gge_gdp / ID$gge_gdp, NA_real_),
+      g = ifelse(usable, g, NA_real_)
+    )
   share_stats <- filter(inc_stats, code == "gghed_gge", year == base_year, !suppressed)
   PROJ$comp <- list(
     share_median = if (nrow(share_stats) > 0) share_stats$median else NA_real_,
     share_q3 = if (nrow(share_stats) > 0) share_stats$q3 else NA_real_
   )
+
+  # The ladder against the past: the change in health's share of government spending over the
+  # five years to the base year, for the country and every member of the income group
+  y0 <- base_year - PACE_YEARS
+  shares_at <- fin_wide |>
+    filter(year %in% c(y0, base_year), iso3 %in% INC_MEMBERS) |>
+    select(iso3, year, gghed_gge) |>
+    pivot_wider(names_from = year, values_from = gghed_gge, names_prefix = "y")
+  share_changes <- tibble(iso3 = INC_MEMBERS) |>
+    left_join(shares_at, by = "iso3") |>
+    transmute(
+      iso3,
+      change = .data[[paste0("y", base_year)]] - .data[[paste0("y", y0)]],
+      in_region = iso3 %in% REG_MEMBERS
+    ) |>
+    filter(is.finite(change))
+  own_change <- share_changes$change[share_changes$iso3 == ISO]
+  LAD <- list(
+    y0 = y0, y1 = base_year,
+    own = if (length(own_change) > 0) own_change else NA_real_,
+    median = peer_quantile(share_changes$change, 0.5),
+    q3 = peer_quantile(share_changes$change, 0.75)
+  )
+  LAD$own_pace <- LAD$own / PACE_YEARS
+  ladder_peers <- filter(share_changes, iso3 != ISO)
+  LAD$n_peers <- nrow(ladder_peers)
+  LAD$reached <- sum(ladder_peers$change >= max(LADDER$step) - 1e-9)
+  # Comparators: peers whose rise is at most 5 points. "Reach" = the two whose rise is nearest
+  # +1.5 points from above; "stretch" = the two largest rises left; a peer of the same World
+  # Bank region comes first among equals.
+  pool <- filter(ladder_peers, change <= MAX_COMPARATOR_RISE)
+  at_least_step <- filter(pool, change >= max(LADDER$step) - 1e-9)
+  reach_peers <- at_least_step[order(at_least_step$change, -at_least_step$in_region), ]
+  reach_peers <- head(reach_peers, 2)
+  left_peers <- filter(at_least_step, !iso3 %in% reach_peers$iso3)
+  stretch_peers <- head(left_peers[order(-left_peers$change, -left_peers$in_region), ], 2)
+  LAD$reach <- reach_peers
+  LAD$stretch <- stretch_peers
+  # A step's pace (points a year) against the past: own pace, then the peer median, then the
+  # top quarter
+  ladder_verdict <- function(step, years) {
+    if (is.na(years)) {
+      return(NULL)
+    }
+    pace <- step / years
+    if (is.finite(LAD$own_pace) && pace <= LAD$own_pace + 1e-9) {
+      return(list(key = "own", text = "Within own past pace"))
+    }
+    if (is.finite(LAD$median) && pace <= LAD$median / PACE_YEARS + 1e-9) {
+      return(list(key = "typical", text = "Within the typical peer pace"))
+    }
+    if (is.finite(LAD$q3) && pace <= LAD$q3 / PACE_YEARS + 1e-9) {
+      return(list(key = "reach", text = "Reach: top-quarter peer pace"))
+    }
+    if (is.finite(LAD$q3)) {
+      return(list(key = "stretch", text = "Stretch: above most peers"))
+    }
+    list(key = "none", text = if (is.finite(LAD$own_pace)) "Above own past pace" else "No past pace to compare")
+  }
+  LAD$verdicts <- lapply(seq_len(nrow(LADDER)), function(i) ladder_verdict(LADDER$step[i], LADDER$years[i]))
+  names(LAD$verdicts) <- LADDER$key
+  PROJ$ladder <- LAD
 }
 
+# The income elasticity of current health spending per person: the slope of log spending on log
+# GDP per person in constant 2023 prices, the country's own years from 2000 to a year, with at
+# least eight years. GDP per person comes from GHED's own identity (spending per person over
+# spending as a share of GDP), so both series carry GHED's deflator. The interval is the
+# slope plus or minus 1.96 standard errors, as the deck draws it (lm() gives the standard error).
+elasticity <- function(iso, last_year, first_year = 2000) {
+  points <- fin_wide |>
+    filter(iso3 == iso, year >= first_year, year <= last_year) |>
+    transmute(year, che = che_usd2023_pc, gdp = che_usd2023_pc * 100 / che_gdp) |>
+    filter(is.finite(che), is.finite(gdp), che > 0, gdp > 0)
+  if (nrow(points) < 8) {
+    return(list(ready = FALSE, n = nrow(points)))
+  }
+  model <- lm(log(che) ~ log(gdp), data = points)
+  slope <- unname(coef(model)[2])
+  se <- unname(summary(model)$coefficients[2, 2])
+  list(
+    ready = TRUE, n = nrow(points), points = points, b = slope, a = unname(coef(model)[1]),
+    lo = slope - 1.96 * se, hi = slope + 1.96 * se, r2 = summary(model)$r.squared,
+    y0 = min(points$year), y1 = max(points$year)
+  )
+}
+
+# What the funding slide adds to the projection: the population and the deaths to value
 FUND <- list(ready = PROJ$ready)
 if (FUND$ready) {
   base_year <- PROJ$base$year
@@ -1775,13 +1885,6 @@ if (FUND$ready) {
     slice_max(year, n = 1)
   FUND$gdp <- if (nrow(gdp) > 0) list(value = gdp$value, year = gdp$year) else NULL
   FUND$share0 <- PROJ$share$base
-  FUND$capped <- PROJ$share$capped
-  FUND$ceiling <- PROJ$share$ceiling
-  # the first year's rise of the share, for the second scenario card
-  share_at_start <- PROJ$share$at[as.character(PROJ$start)]
-  share_a_year_later <- PROJ$share$at[as.character(PROJ$start + 1)]
-  first_step <- unname(share_a_year_later - share_at_start)
-  FUND$step <- if (length(first_step) > 0 && is.finite(first_step)) first_step else NA_real_
 
   # Each horizon and scenario: the extra spending a year, the deaths associated with it
   # (elasticity -0.13, other sources held) and the value of those lives at full income
@@ -3897,22 +4000,242 @@ if (POOL$ready) {
 }
 ```
 
-## 13. Understanding health budget space
+## What is health budget space?
 
-Health budget space refers to additional government resources for health that may be accommodated within the expected macro-fiscal envelope and a feasible degree of health prioritisation over the next one or two budget cycles. It is a framework for assessing feasible expenditure rather than a spending target. The short-term horizon covers the first two years after the October 2026 IMF forecast vintage, while the medium-term analysis extends to the final projection year. The following scenarios distinguish the resources associated with the projected fiscal envelope from those associated with a stronger health budget share.
+Health budget space is the additional government health expenditure that can plausibly be accommodated over the next one to two budget cycles, given the expected macro-fiscal envelope and a feasible change in health's share of government spending. It is not an optimal or aspirational health-spending target. The framework distinguishes near-term health budget space, which covers the first two years after the October 2026 IMF forecast vintage, from the medium-term strategic outlook, which extends to the final projection year. A passive scenario, in which health's share of government spending stays unchanged, is set against the increase attributable to reprioritisation toward health, which follows the health priority ladder. The slide holds no number of the country's own; the two horizons come from the projection below, so that the definition and the projection cannot disagree.
 
-```{r slide-13-budget-space}
-# The horizons come from the projection, so that the definition and the projection cannot
-# disagree: the first projection year after the IMF vintage and the year after it, and the
-# last projection year
+```{r slide-bs-budget-space}
+# The horizons come from the projection: the first projection year after the IMF vintage and the
+# year after it, and the last projection year
 years_ahead <- if (PROJ$ready) PROJ$rows$year else integer()
 near <- if (any(years_ahead > VINTAGE)) years_ahead[years_ahead > VINTAGE][1] else VINTAGE + 1
 last_year <- if (length(years_ahead) > 0) max(years_ahead) else VINTAGE + 5
-slide_values[[13]] <- c(
-  "Near-term horizon" = paste0("(", near, " to ", near + 1, ")"),
-  "Medium-term horizon" = paste0("through ", last_year)
+slide_values[[POS[["bs"]]]] <- c(
+  "Near-term horizon" = paste0("the next one to two budget cycles (", near, " to ", near + 1, ")"),
+  "Medium-term horizon" = paste0("through ", last_year, ", the longer-term perspective"),
+  "Ladder" = paste0(
+    "The health priority ladder protects today's share, then adds +0.5 point in one to two ",
+    "years, +1 point in three and +1.5 points in five, checked against the country's past pace ",
+    "and its peers."
+  )
 )
-knitr::kable(tibble::enframe(slide_values[[13]], name = "What the slide prints", value = "Value"))
+knitr::kable(tibble::enframe(slide_values[[POS[["bs"]]]], name = "What the slide prints", value = "Value"))
+```
+
+## How fast does total health spending grow with income?
+
+How fast does total health spending grow with income? We fit the income elasticity of current health spending per person (all sources together) from the country's own years, 2000 to the base year, and carry current health spending per person forward to 2030 with the same elasticity on the GDP per person path of the fiscal space projection. The left chart shows one dot for each year with its fitted line, the right chart the projected spending. An elasticity below 1 means that health spending grows more slowly than the economy, and above 1 faster. The projection assumes that the past relation holds; it is not a forecast of budgets.
+
+```{r slide-f03-elasticity}
+# the slide's money: in local currency at constant 2023 prices (main slide), or in US$ (annex copy)
+make_kit <- function(lcu) {
+  list(
+    lcu = lcu,
+    # an amount in US$ of a given year, in the slide's currency at 2023 prices
+    conv = function(v, year) {
+      if (lcu) v * to_lcu$factor[match(year, to_lcu$year)] else v
+    },
+    # per person: "KES 1,190", "US$8.5", a minus sign in front of a negative amount
+    pp = function(v) {
+      vapply(v, function(x) {
+        if (!is.finite(x)) NA_TXT else paste0(ifelse(x < 0, "-", ""), fmt_money(abs(x), if (lcu) "local" else "US$"))
+      }, "")
+    },
+    # the amount without its currency code
+    bare = function(v) {
+      vapply(v, function(x) {
+        if (!is.finite(x)) NA_TXT else if (lcu) sub(paste0(CODE, NB), "", fmt_money(x), fixed = TRUE) else num(x, ifelse(abs(x) < 10, 1, 0))
+      }, "")
+    },
+    # a chart axis in one unit: the divisor and the label ("KES billion", "US$ million")
+    axis = function(biggest) {
+      scale <- c(1e12, 1e9, 1e6)
+      words <- c("trillion", "billion", "million")
+      i <- which(abs(biggest) >= scale)[1]
+      code <- if (lcu) CODE else "US$"
+      list(
+        div = if (is.na(i)) 1 else scale[i],
+        label = if (is.na(i)) code else paste(code, words[i])
+      )
+    },
+    note = if (lcu) {
+      paste0("Constant ", BASE, " ", CUR_NAME, " (", RATE_TEXT, " in ", BASE, ", WHO GHED)")
+    } else {
+      "US$ at base-year prices and exchange rates"
+    }
+  )
+}
+# num() with its own number of decimals for each value
+num_by <- function(x, digits, ...) {
+  mapply(function(v, d) num(v, d, ...), x, digits, USE.NAMES = FALSE)
+}
+# a signed number as the deck prints it: a plus or minus sign, none for exactly zero
+signed_num <- function(x, digits = 1) {
+  ifelse(x > 0, paste0("+", num(abs(x), digits)), ifelse(x < 0, paste0("-", num(abs(x), digits)), num(0, digits)))
+}
+# the width test of the deck's two-line lead: the first wording that fits, else the last
+first_fit <- function(candidates, bold_figures_wider = FALSE) {
+  widths <- vapply(candidates, lead_width, 0, bold_figures_wider = bold_figures_wider)
+  candidates[c(which(widths <= LEAD_LIMIT), length(candidates))[1]]
+}
+strip_tags <- function(x) gsub("<[^>]+>", "", x)
+
+# a table of the labelled values, as the slide builds them: every projected amount needs the
+# slide's chart unit and which value labels fit (the deck prints every second label when
+# they would collide)
+nice_ticks <- function(lo, hi, count = 5) {
+  # the tick rule of the deck's charts: 1, 2, 2.5, 5 or 10 times a power of ten, at most
+  # five intervals
+  span <- hi - lo
+  magnitude <- 10^floor(log10(span / count))
+  step <- c(1, 2, 2.5, 5, 10) * magnitude
+  step <- step[span / step <= count][1]
+  seq(ceiling(lo / step) * step, hi + step * 1e-9, by = step)
+}
+
+F03 <- list(ready = FALSE)
+if (PROJ$ready) {
+  b_year <- PROJ$base$year
+  el <- elasticity(ISO, b_year)
+  F03$el <- el
+  F03$year <- b_year
+  members_slope <- vapply(INC_MEMBERS, function(m) {
+    e <- elasticity(m, b_year)
+    if (e$ready) e$b else NA_real_
+  }, 0)
+  F03$peer <- peer_quantile(members_slope, 0.5)
+  if (el$ready) {
+    F03$ready <- TRUE
+    che0 <- own_fin$che_pc_usd[match(b_year, own_fin$year)]
+    yearly <- filter(PROJ$yearly, year <= LAST_YEAR, is.finite(g))
+    F03$path <- NULL
+    if (is.finite(che0) && nrow(yearly) > 0 && max(yearly$year) == LAST_YEAR) {
+      F03$path <- transmute(yearly, year, che = che0 * g^el$b, gdp = gdp_pc)
+    }
+  }
+}
+
+F03_VALUES <- function(lcu, tag = NULL) {
+  k <- make_kit(lcu)
+  out <- c()
+  if (!is.null(tag)) out["Annex tag"] <- paste("Annex", tag)
+  fallback <- if (!HAS_LCU) paste0(" ", FALLBACK_NOTE) else ""
+  if (!F03$ready) {
+    out["Lead"] <- paste0(
+      "Too few years of current health spending and GDP are published to estimate how spending ",
+      "moves with income in ", sent_name(ISO), "."
+    )
+    out["Message"] <- "Not available: fewer than eight years of current health spending and GDP per person are published for this country."
+    return(list(values = out))
+  }
+  e <- F03$el
+  pace_word <- c(weo = "on the IMF growth path", past = "if past growth continues", none = "with no growth path")[[PROJ$growth$source]]
+  relation <- if (e$b >= 0) {
+    paste0("rose <b>", num(e$b, 2), "%</b> for each 1% rise in GDP per person")
+  } else {
+    paste0("fell <b>", num(-e$b, 2), "%</b> for each 1% rise in GDP per person")
+  }
+  first <- paste0("From ", e$y0, " to ", e$y1, ", current health spending per person ", relation)
+  p <- F03$path
+  if (is.null(p)) {
+    lead <- paste0(
+      first, if (is.finite(F03$peer)) paste0(" (", ADJ, " median ", num(F03$peer, 2), ")") else "",
+      "; no GDP projection is available to carry it forward."
+    )
+  } else {
+    a <- p[1, ]
+    z <- p[nrow(p), ]
+    lead <- first_fit(c(
+      paste0(
+        first, "; ", pace_word, ", it would move from <b>", k$pp(k$conv(a$che, F03$year)),
+        "</b> in ", a$year, " to <b>", k$pp(k$conv(z$che, F03$year)), "</b> in ", z$year, "."
+      ),
+      paste0(
+        first, "; ", pace_word, ", it would reach <b>", k$pp(k$conv(z$che, F03$year)),
+        "</b> in ", z$year, "."
+      )
+    ))
+  }
+  out["Lead"] <- strip_tags(lead)
+
+  # the scatter: GDP per person against spending per person, both in the slide's currency
+  rate <- k$conv(1, BASE)
+  ax <- k$axis(max(e$points$gdp * rate))
+  ay <- k$axis(max(e$points$che * rate))
+  out["Left heading"] <- paste0("Health spending and GDP per person, ", e$y0, " to ", e$y1)
+  out["Latest year label"] <- as.character(e$y1)
+  out["First year label"] <- as.character(e$y0)
+  out["X axis"] <- paste0("GDP per person, ", ax$label, if (k$lcu) "" else " at 2023 prices", " (log)")
+  out["Y axis"] <- paste0("Health spending per person, ", ay$label, " (log)")
+  out["Left note"] <- paste0(
+    "One dot per year; dashed line: fitted slope ", num(e$b, 2), " (95% interval ", num(e$lo, 2),
+    " to ", num(e$hi, 2), ")",
+    if (is.finite(F03$peer)) paste0("; ", ADJ, " median ", num(F03$peer, 2)) else "",
+    ". ", if (k$lcu) k$note else "Constant 2023 US$", ".", fallback
+  )
+
+  # the projected columns: each year's amount; when the labels would collide, every second one
+  if (!is.null(p)) {
+    amounts <- vapply(p$che, function(v) k$conv(v, F03$year), 0)
+    axc <- k$axis(max(amounts))
+    scaled <- amounts / axc$div
+    sig3 <- function(x) num_by(x, ifelse(abs(x) >= 100, 0, ifelse(abs(x) >= 10, 1, 2)))
+    labels <- if (axc$div > 1) sig3(scaled) else k$bare(scaled)
+    # the chart's tick labels set the left margin, and so the width of a column's slot
+    ticks <- nice_ticks(0, max(scaled) * 1.08, 5)
+    tick_text <- num(ticks, ifelse(axc$div > 1 || max(scaled) >= 10, 0, 1))
+    margin_left <- round(max(nchar(tick_text)) * 22 * 0.58 + 22)
+    slot <- (736 - margin_left - 10) / nrow(p)
+    crowded <- any(nchar(labels) * 22 * 0.6 > slot - 6)
+    index <- seq_len(nrow(p)) - 1
+    shown <- !crowded | index == 0 | (index != 1 & (nrow(p) - 1 - index) %% 2 == 0)
+    for (i in which(shown)) out[paste("Column label", p$year[i])] <- labels[i]
+    out["Right heading"] <- paste0("Projected health spending per person, ", axc$label)
+    out["Right note"] <- paste0(
+      p$year[1], ": WHO GHED; later years projected with the elasticity on ",
+      if (PROJ$growth$source == "weo") "the IMF's real GDP per person growth" else "past GDP growth",
+      ". All sources of current health spending."
+    )
+  } else {
+    out["Right message"] <- "No projection: no GDP per person path to 2030 is available for this country."
+  }
+  list(values = out, kit = k, axis = list(x = ax, y = ay))
+}
+F03_MAIN <- F03_VALUES(LCU_MAIN)
+slide_values[[POS[["f03"]]]] <- F03_MAIN$values
+knitr::kable(tibble::enframe(slide_values[[POS[["f03"]]]], name = "What the slide prints", value = "Value"))
+
+# The figure: the fit on the left, the projection on the right
+if (F03$ready) {
+  k <- F03_MAIN$kit
+  scatter_data <- F03$el$points |>
+    mutate(x = gdp * k$conv(1, BASE) / F03_MAIN$axis$x$div, y = che * k$conv(1, BASE) / F03_MAIN$axis$y$div)
+  left <- ggplot(scatter_data, aes(x, y)) +
+    geom_smooth(method = "lm", formula = y ~ x, se = FALSE, colour = WB[["muted"]], linetype = "dashed") +
+    geom_point(colour = WB[["mid"]], size = 2.4) +
+    geom_point(data = tail(scatter_data, 1), colour = WB[["teal"]], size = 3.6) +
+    geom_text(data = tail(scatter_data, 1), aes(label = year), hjust = -0.3, fontface = "bold") +
+    geom_text(data = head(scatter_data, 1), aes(label = year), hjust = -0.3) +
+    scale_x_log10() +
+    scale_y_log10() +
+    labs(
+      title = paste0("Health spending and GDP per person, ", F03$el$y0, " to ", F03$el$y1),
+      x = paste0("GDP per person, ", F03_MAIN$axis$x$label, if (k$lcu) "" else " at 2023 prices", " (log)"),
+      y = paste0("Health spending per person, ", F03_MAIN$axis$y$label, " (log)")
+    ) +
+    theme_deck()
+  print(left)
+  if (!is.null(F03$path)) {
+    amounts <- vapply(F03$path$che, function(v) k$conv(v, F03$year), 0)
+    axc <- k$axis(max(amounts))
+    right <- ggplot(mutate(F03$path, v = amounts / axc$div), aes(factor(year), v)) +
+      geom_col(fill = WB[["teal"]], width = 0.66) +
+      scale_y_continuous(expand = expansion(mult = c(0, 0.08))) +
+      labs(title = paste0("Projected health spending per person, ", axc$label), x = NULL, y = NULL) +
+      theme_deck()
+    print(right)
+  }
+}
 ```
 
 ## 14. How much additional fiscal space could be mobilised?
@@ -4878,38 +5201,17 @@ if (LCU_MAIN) {
 if (LCU_MAIN && !is.null(SLIDE8$annex$plot)) print(SLIDE8$annex$plot)
 ```
 
-## Annex A6. Fiscal space projections in US dollars
+## Annex A5. Health spending and income in US dollars
 
-Projected health expenditure paths are expressed in constant 2023 US dollars. Economic assumptions, expenditure shares, and the decomposition of changes are identical to those in Section 14; national-currency amounts are converted using GHED’s 2023 exchange rate.
+We built this copy with the income elasticity slide, in US$ at 2023 prices; a country without local currency has no annex copy, because its main slides are already in US$.
 
-```{r slide-22-annex-a6-fiscal-space-usd}
-# We built this copy with slide 14, in US$; a country without local currency has no annex
-# copy, because its main slides are already in US$
-if (!LCU_MAIN) {
-  cat("No annex copy: the main slides of", SHORT, "are already in US$.\n")
-}
+```{r slide-f03-annex-usd}
+# the same slide in US$: the elasticity and the fitted line do not change, only the money does
 if (LCU_MAIN) {
-  slide_values[[22]] <- SLIDE14$annex$values
-  knitr::kable(tibble::enframe(slide_values[[22]], name = "What the slide prints", value = "Value"))
+  F03_ANNEX <- F03_VALUES(FALSE, tag = DECK$annex[DECK$key == "f03-usd"])
+  slide_values[[POS[["f03-usd"]]]] <- F03_ANNEX$values
+  knitr::kable(tibble::enframe(slide_values[[POS[["f03-usd"]]]], name = "What the slide prints", value = "Value"))
 }
-if (LCU_MAIN && !is.null(SLIDE14$annex$plot)) print(SLIDE14$annex$plot)
-```
-
-## Annex A7. Potential benefits of additional health expenditure in US dollars
-
-The final-horizon analysis from Section 15 is expressed in constant 2023 US dollars. Currency conversion affects estimates of additional expenditure and the economic value of benefits but does not change the modelled number of deaths averted.
-
-```{r slide-23-annex-a7-funding-usd}
-# We built this copy with slide 15, in US$; a country without local currency has no annex
-# copy, because its main slides are already in US$
-if (!LCU_MAIN) {
-  cat("No annex copy: the main slides of", SHORT, "are already in US$.\n")
-}
-if (LCU_MAIN) {
-  slide_values[[23]] <- SLIDE15$annex$values
-  knitr::kable(tibble::enframe(slide_values[[23]], name = "What the slide prints", value = "Value"))
-}
-if (LCU_MAIN && !is.null(SLIDE15$annex$plot)) print(SLIDE15$annex$plot)
 ```
 
 # Validation and consistency checks
