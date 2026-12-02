@@ -2451,7 +2451,7 @@ ordinal <- function(n) {
 }
 ```
 
-## 4. How does the country compare with its peers?
+## 4. Country values against regional and income medians
 
 *On twenty indicators, how does `r SENT` compare with the median of its region and of its income group?*
 
@@ -2657,11 +2657,16 @@ ag_rows <- lapply(seq_len(nrow(AG)), function(i) {
 
 # nolint end
 
-# A value as the table prints it: a whole number below 10 gets one decimal, as does any value
-# the indicator prints with one
+# A value as the table prints it, at the significant-digit rule: 10 or more whole, one decimal
+# from 1 to 10, two significant digits below 1, and three significant figures from 1,000
 ag_fmt <- function(spec, x) {
-  digits <- ifelse(spec$dec == 0 && is.finite(x) && abs(x) < 10 && x != 0, 1, spec$dec)
-  ifelse(is.finite(x), num(x, digits), "n/a")
+  if (!is.finite(x)) {
+    return("n/a")
+  }
+  if (abs(x) >= 1000) {
+    return(num(signif(x, 3), 0))
+  }
+  num(x, pct_dec(x, if (spec$dec == 0) 1 else spec$dec))
 }
 # a trend with its sign: no decimal from 10 a year up, a percent sign unless in points
 ag_fmt_trend <- function(rate, kind) {
@@ -2699,7 +2704,8 @@ widest <- vapply(head(red_rows, 2), function(r) r$spec$gap, "")
 lead_fits <- function(text) {
   bold_text <- paste(regmatches(text, gregexpr("<b>.*?</b>", text))[[1]], collapse = "")
   bold_chars <- nchar(gsub("</?b>", "", bold_text))
-  plain_chars <- nchar(gsub("<[^>]+>", "", text)) - bold_chars
+  # the deck measures the escaped text, in which an apostrophe takes five characters (&#39;)
+  plain_chars <- nchar(gsub("<[^>]+>", "", gsub("'", "&#39;", text))) - bold_chars
   (plain_chars * 0.48 + bold_chars * 0.53) * 27 * 1.06 <= 2 * 1320
 }
 NBSP <- " "
@@ -2712,21 +2718,21 @@ by_region <- if (n_region > 0) {
   paste0("the regional median on <b>", ok_region, NBSP, "of", NBSP, n_region, "</b>")
 }
 gaps_text <- if (length(widest) > 0) {
-  paste0("; the widest gaps are in ", paste(widest, collapse = " and "))
+  paste0("; largest differences in ", paste(widest, collapse = " and "))
 } else if (!is.null(by_income) && ok_income < n_income) {
-  "; none is more than 10% worse than it"
+  ", none more than 10% less favourable"
 } else {
   ""
 }
 both <- paste(c(by_income, by_region), collapse = " and ")
 variants <- c(
-  paste0(SENT_CAP, " is at or better than ", both, gaps_text, "."),
-  paste0(SENT_CAP, " is at or better than ", c(by_income, by_region)[1], gaps_text, "."),
-  paste0(SENT_CAP, " is at or better than ", both, ".")
+  paste0(SENT_CAP, " met or surpassed ", both, gaps_text, "."),
+  paste0(SENT_CAP, " met or surpassed ", c(by_income, by_region)[1], gaps_text, "."),
+  paste0(SENT_CAP, " met or surpassed ", both, ".")
 )
 lead <- Find(lead_fits, variants)
 if (is.null(lead)) {
-  lead <- paste0(SENT_CAP, " is at or better than ", c(by_income, by_region)[1], ".")
+  lead <- paste0(SENT_CAP, " met or surpassed ", c(by_income, by_region)[1], ".")
 }
 lead <- gsub("<[^>]+>", "", lead)
 
@@ -2747,7 +2753,9 @@ out["Legend"] <- paste0(
   "Medians of ", AG_REGION$label, " (region) and ", sub("-income$", " income", ADJ),
   " (income):"
 )
-out["Legend, yellow"] <- "worse by up to 10%"
+out["Legend, green"] <- "met or surpassed"
+out["Legend, yellow"] <- "up to 10% short"
+out["Legend, red"] <- "short by more"
 out["Footnote, year"] <- paste(
   "Year: each country's latest year; medians for that year",
   "(survey measures: latest survey since 2000)."
