@@ -1976,6 +1976,8 @@ if (!LCU_MAIN) {
 
 # The two published parts of financial hardship (WHO GHO), read here for the slides that show them
 hardship_parts <- readRDS("data/hardship_parts.rds")
+# the SDG health targets and the baseline year of the relative one
+sdg_targets <- readRDS("data/sdg_targets.rds")
 
 # The country's name in running sentences. The deck puts "the" before some names ("the
 # Philippines") and uses a short form for a few long ones; no standard function knows either
@@ -2270,6 +2272,249 @@ out["Legend, yellow"] <- "worse by up to 10%"
 out["Footnote, year"] <- "Year: each country's latest year; medians for that year (survey measures: latest survey since 2000)."
 slide_values[[SLOT[["p01"]]]] <- out
 knitr::kable(tibble::enframe(slide_values[[SLOT[["p01"]]]], name = "What the slide prints", value = "Value"))
+```
+
+## 5. How far is the country from the SDG health targets for 2030?
+
+*How far is `r SENT` from the four SDG health targets that the global data hold, and is the recent pace enough to reach them?*
+
+The slide measures the country against the targets for 2030 rather than against its peers. Four targets can be assessed: maternal mortality below 70 per 100,000 live births (a global benchmark), under-five mortality at most 25 and neonatal mortality at most 12 per 1,000 live births, and premature mortality from noncommunicable diseases one-third below its 2015 level. For each target we take the latest value at or before 2023, the yearly change since 2015 (the SDG baseline year) as a compound average, and the yearly change needed from the latest year to reach the target in 2030. A target is met when the latest value is at or below it, on track when the country falls at least as fast as needed, and off track otherwise. The lead names the target that would be furthest from its goal in 2030 if the recent pace continued. The dashed line is an illustration of that pace, not a forecast.
+
+```{r slide-05-sdg-targets}
+# the four targets in SDG order, with the words the card uses
+SDG_ROWS <- tibble::tribble(
+  ~id, ~name, ~unit, ~dec, ~pct, ~noun,
+  "maternal", "Maternal mortality", "per 100,000 live births", 0, FALSE, "maternal mortality",
+  "u5", "Under-five mortality", "per 1,000 live births", 1, FALSE, "under-five mortality",
+  "neonatal", "Neonatal mortality", "per 1,000 live births", 1, FALSE, "neonatal mortality",
+  "ncd", "Premature NCD deaths", "% dying aged 30 to 70", 1, TRUE, "premature NCD mortality"
+)
+SDG_FROM <- 2015 # the recent pace is measured from the SDG baseline year
+SDG_MIN_SPAN <- 5 # a latest year less than five years after 2015 uses the ten years before it
+SDG_STATUS <- c(met = "Target met", on = "On track", off = "Off track", na = "Not available")
+
+# One target for the country: the latest value, the target, the recent change a year, the change
+# a year needed to reach the target, the value in 2030 at the recent pace, and the status.
+# The change a year is compound: (latest / earlier) to the power 1 / years, less 1.
+sdg_assess <- function(spec, target) {
+  series <- outc |>
+    filter(iso3 == ISO, id == spec$id, is.finite(value), value > 0, year <= MAX_YEAR) |>
+    arrange(year)
+  out <- list(
+    spec = spec, target_row = target, last = NULL, first = NULL, base = NULL, target = NA_real_,
+    rate = NA_real_, needed = NA_real_, proj = NA_real_, status = "na", met = FALSE,
+    end = target$year, why = NA_character_
+  )
+  if (nrow(series) == 0) {
+    out$why <- "not published"
+    return(out)
+  }
+  out$last <- series[nrow(series), ]
+  if (target$type == "relative") {
+    base <- series[series$year == target$baseline, ]
+    if (nrow(base) == 0) {
+      out$why <- paste0("no ", target$baseline, " value, the target's baseline")
+      return(out)
+    }
+    out$base <- base
+    out$target <- base$value * target$factor
+  } else if (is.finite(target$value)) {
+    out$target <- target$value
+  }
+  if (!is.finite(out$target)) {
+    out$why <- "no target value"
+    return(out)
+  }
+  last <- out$last
+  years_left <- target$year - last$year
+  from <- if (last$year - SDG_FROM >= SDG_MIN_SPAN) SDG_FROM else last$year - 10
+  earlier <- series[series$year >= from & series$year < last$year, ]
+  out$first <- if (nrow(earlier) > 0) earlier[1, ] else NULL
+  if (!is.null(out$first) && last$year - out$first$year >= 3) {
+    out$rate <- (last$value / out$first$value)^(1 / (last$year - out$first$year)) - 1
+  }
+  out$met <- if (target$type == "reference") last$value < out$target else last$value <= out$target
+  if (!out$met && years_left > 0) {
+    out$needed <- (out$target / last$value)^(1 / years_left) - 1
+  }
+  if (is.finite(out$rate) && years_left > 0) {
+    out$proj <- last$value * (1 + out$rate)^years_left
+  }
+  out$status <- if (out$met) {
+    "met"
+  } else if (!is.finite(out$rate) || !is.finite(out$needed)) {
+    "na"
+  } else if (out$rate <= out$needed) {
+    "on"
+  } else {
+    "off"
+  }
+  if (out$status == "na") out$why <- "too few years to measure the recent change"
+  out
+}
+sdg_rows <- lapply(seq_len(nrow(SDG_ROWS)), function(i) {
+  sdg_assess(SDG_ROWS[i, ], filter(sdg_targets, id == SDG_ROWS$id[i]))
+})
+
+# values as the card prints them: the measure's decimals and a % sign for the NCD measure; a
+# target that is a whole number without decimals (25, 70), a computed level with the measure's
+sdg_fmt <- function(r, x) paste0(num(x, r$spec$dec), if (r$spec$pct) "%" else "")
+sdg_fmt_target <- function(r) {
+  if (r$target == round(r$target)) {
+    paste0(num(r$target, 0), if (r$spec$pct) "%" else "")
+  } else {
+    sdg_fmt(r, r$target)
+  }
+}
+# a yearly change in %: no decimal from 10 up, "0.0%" when it rounds to zero
+sdg_rate <- function(x) {
+  if (!is.finite(x)) {
+    return("n/a")
+  }
+  percent <- x * 100
+  digits <- if (abs(percent) >= 10) 0 else 1
+  if (round(percent, digits) == 0) "0.0%" else num(percent, digits, suffix = "%", plus = TRUE)
+}
+sdg_target_text <- function(r) {
+  if (!is.finite(r$target)) {
+    return("not available")
+  }
+  switch(r$target_row$type,
+    reference = paste("below", sdg_fmt_target(r)),
+    absolute = paste("at most", sdg_fmt_target(r)),
+    sdg_fmt_target(r)
+  )
+}
+sdg_unit_short <- function(r) if (r$spec$pct) "" else paste0(" ", sub(" live births", "", r$spec$unit))
+
+# The lead: how many targets are met, on track or off track, and the target furthest off at the
+# recent pace. We keep the longest of three endings that fits two lines (see the lead width
+# estimate on slide 4).
+sdg_with_data <- Filter(function(r) r$status != "na", sdg_rows)
+n_data <- length(sdg_with_data)
+n_met <- sum(vapply(sdg_with_data, function(r) r$status == "met", TRUE))
+n_on <- sum(vapply(sdg_with_data, function(r) r$status == "on", TRUE))
+off_rows <- Filter(function(r) r$status == "off", sdg_with_data)
+if (n_data == 0) {
+  lead <- paste0(
+    "The SDG health targets cannot be assessed for ", SENT,
+    ": too few of the four measures are published."
+  )
+} else {
+  counts <- c(n_met, n_on, length(off_rows))
+  verbs <- c("has met", "is on track for", "is off track for")
+  keep <- counts > 0
+  some <- if (n_data == nrow(SDG_ROWS)) "" else " with data"
+  head <- if (sum(keep) == 1) {
+    paste0(
+      SENT_CAP, " ", verbs[keep], " <b>all ", n_data, "</b> SDG health targets for 2030", some
+    )
+  } else {
+    paste0(
+      SENT_CAP, " ", knitr::combine_words(paste0(verbs[keep], " <b>", counts[keep], "</b>"), oxford_comma = FALSE),
+      " of the ", n_data, " SDG health targets for 2030", some
+    )
+  }
+  lead <- paste0(head, ".")
+  with_proj <- Filter(function(r) is.finite(r$proj), off_rows)
+  if (length(off_rows) > 0 && length(with_proj) > 0) {
+    furthest <- with_proj[[which.max(vapply(with_proj, function(r) r$proj / r$target, 0))]]
+    since <- if (!is.null(furthest$first)) paste0(" since ", furthest$first$year) else ""
+    tails <- c(
+      paste0(
+        "; at the pace", since, ", ", furthest$spec$noun, " would be <b>", sdg_fmt(furthest, furthest$proj),
+        sdg_unit_short(furthest), "</b> in 2030, while the target is ", sdg_target_text(furthest), "."
+      ),
+      paste0(
+        "; at the pace", since, ", ", furthest$spec$noun, " would be <b>", sdg_fmt(furthest, furthest$proj),
+        "</b> in 2030, while the target is ", sdg_target_text(furthest), "."
+      ),
+      "."
+    )
+    fitting <- Find(function(tail_text) lead_fits(paste0(head, tail_text)), tails)
+    if (!is.null(fitting)) lead <- paste0(head, fitting)
+  }
+}
+lead <- gsub("<[^>]+>", "", lead)
+
+out <- c(Title = "How far is the country from the SDG health targets for 2030?", Lead = lead)
+for (r in sdg_rows) {
+  out[paste(r$spec$name, "name")] <- r$spec$name
+  out[paste(r$spec$name, "unit")] <- r$spec$unit
+  if (is.null(r$last) || !is.finite(r$target)) {
+    out[paste(r$spec$name, "message")] <- paste0("Not available: ", r$why, ".")
+  } else {
+    if (is.finite(r$proj)) out[paste(r$spec$name, "path to 2030")] <- sdg_fmt(r, r$proj)
+    out[paste(r$spec$name, "target label")] <- paste("Target", sdg_fmt_target(r))
+    out[paste(r$spec$name, "latest")] <- paste0("Latest, ", r$last$year, ": ", sdg_fmt(r, r$last$value))
+    out[paste(r$spec$name, "target")] <- paste0("Target, ", r$end, ": ", sdg_target_text(r))
+    out[paste(r$spec$name, "since")] <- if (!is.null(r$first)) {
+      paste0("Since ", r$first$year, ": ", sdg_rate(r$rate), " a year")
+    } else {
+      paste0("Since ", SDG_FROM, ": n/a")
+    }
+    out[paste(r$spec$name, "needed")] <- if (r$met) {
+      "Needed: none, target met"
+    } else {
+      paste0("Needed: ", sdg_rate(r$needed), " a year")
+    }
+  }
+  out[paste(r$spec$name, "status")] <- SDG_STATUS[[r$status]]
+}
+out["Footnote"] <- paste(
+  "Solid line: estimates from 2010. Dashed line: the path to 2030 if the annual change since 2015",
+  "continues, an illustration, not a forecast. Gold dashed line: the 2030 target. Change a year:",
+  "compound average. Needed: the change a year from the latest year that reaches the target in 2030.",
+  "Premature NCD deaths: the target is one-third below the 2015 level. Maternal mortality: the SDG",
+  "target is set for the world as a whole and is used here as a benchmark."
+)
+out["Source"] <- paste(
+  "United Nations: Sustainable Development Goal targets 3.1, 3.2 and 3.4."
+)
+slide_values[[SLOT[["o05"]]]] <- out
+knitr::kable(tibble::enframe(slide_values[[SLOT[["o05"]]]], name = "What the slide prints", value = "Value"))
+
+# The figure: one panel per target with the estimates from 2010, the path to 2030 at the recent
+# pace (dashed) and the target (gold)
+sdg_lines <- bind_rows(lapply(Filter(function(r) !is.null(r$last) && is.finite(r$target), sdg_rows), function(r) {
+  x0 <- min(2010, if (!is.null(r$first)) r$first$year else 2010)
+  observed <- outc |>
+    filter(iso3 == ISO, id == r$spec$id, is.finite(value), value > 0, year >= x0, year <= MAX_YEAR) |>
+    transmute(panel = r$spec$name, kind = "Estimates", year, value)
+  path <- if (is.finite(r$proj)) {
+    tibble(
+      panel = r$spec$name, kind = "Path at the recent pace",
+      year = c(r$last$year, r$end), value = c(r$last$value, r$proj)
+    )
+  } else {
+    NULL
+  }
+  bind_rows(observed, path)
+}))
+sdg_targets_line <- bind_rows(lapply(Filter(function(r) !is.null(r$last) && is.finite(r$target), sdg_rows), function(r) {
+  tibble(panel = r$spec$name, target = r$target)
+}))
+if (nrow(sdg_lines) > 0) {
+  panel_order <- SDG_ROWS$name[SDG_ROWS$name %in% sdg_lines$panel]
+  sdg_lines$panel <- factor(sdg_lines$panel, levels = panel_order)
+  sdg_targets_line$panel <- factor(sdg_targets_line$panel, levels = panel_order)
+  ggplot(sdg_lines, aes(year, value)) +
+    geom_hline(
+      data = sdg_targets_line, aes(yintercept = target), colour = WB[["gold"]], linetype = "dashed",
+      linewidth = 0.7
+    ) +
+    geom_line(aes(linetype = kind), colour = WB[["teal"]], linewidth = 0.9) +
+    scale_linetype_manual(values = c(Estimates = "solid", `Path at the recent pace` = "dashed")) +
+    facet_wrap(~panel, scales = "free_y", nrow = 1) +
+    scale_x_continuous(breaks = c(2010, 2020, 2030)) +
+    scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, 0.08))) +
+    labs(
+      title = paste0("Distance to the SDG health targets for 2030, ", SENT),
+      subtitle = "Gold dashed line: the 2030 target",
+      x = NULL, y = NULL
+    ) +
+    theme_deck()
+}
 ```
 
 ## 6. What constrains government health spending?

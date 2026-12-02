@@ -320,3 +320,15 @@ hardship_parts <- do.call(rbind, lapply(names(hp), function(iso) {
 }))
 rownames(hardship_parts) <- NULL
 save(hardship_parts, "hardship_parts")
+
+# ---- the SDG health targets (health-outcomes/data/outcomes.json, targets$sdg) ---------------------------
+# the four targets the site's outcome data hold, as the site states them: an absolute value (under-five and
+# neonatal mortality), a reference value (maternal mortality) or a fraction of a baseline year (premature NCD
+# mortality: one-third below its 2015 level, factor 2/3)
+tg <- oc$targets$sdg
+sdg_targets <- do.call(rbind, lapply(names(tg), function(id) {
+  x <- tg[[id]]
+  data.frame(id = id, type = chr(x$type), value = num(x$value), baseline = num(x$baseline),
+             factor = num(x$factor), year = as.integer(x$year), label = chr(x$label))
+}))
+save(sdg_targets, "sdg_targets")
