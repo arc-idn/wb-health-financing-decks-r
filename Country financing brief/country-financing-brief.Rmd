@@ -1818,9 +1818,15 @@ if (PROJ$ready) {
     if (is.finite(LAD$q3)) {
       return(list(key = "stretch", text = "Stretch: above most peers"))
     }
-    list(key = "none", text = if (is.finite(LAD$own_pace)) "Above own past pace" else "No past pace to compare")
+    list(
+      key = "none",
+      text = if (is.finite(LAD$own_pace)) "Above own past pace" else "No past pace to compare"
+    )
   }
-  LAD$verdicts <- lapply(seq_len(nrow(LADDER)), function(i) ladder_verdict(LADDER$step[i], LADDER$years[i]))
+  LAD$verdicts <- lapply(
+    seq_len(nrow(LADDER)),
+    function(i) ladder_verdict(LADDER$step[i], LADDER$years[i])
+  )
   names(LAD$verdicts) <- LADDER$key
   PROJ$ladder <- LAD
 }
@@ -1831,10 +1837,15 @@ if (PROJ$ready) {
 # spending as a share of GDP), so both series carry GHED's deflator. The interval is the
 # slope plus or minus 1.96 standard errors, as the deck draws it (lm() gives the standard error).
 elasticity <- function(iso, last_year, first_year = 2000) {
-  points <- fin_wide |>
-    filter(iso3 == iso, year >= first_year, year <= last_year) |>
-    transmute(year, che = che_usd2023_pc, gdp = che_usd2023_pc * 100 / che_gdp) |>
-    filter(is.finite(che), is.finite(gdp), che > 0, gdp > 0)
+  in_range <- fin_wide$year >= first_year & fin_wide$year <= last_year
+  own_rows <- fin_wide[fin_wide$iso3 == iso & in_range, ]
+  points <- tibble(
+    year = own_rows$year,
+    che = own_rows$che_usd2023_pc,
+    gdp = own_rows$che_usd2023_pc * 100 / own_rows$che_gdp
+  )
+  usable_points <- is.finite(points$che) & is.finite(points$gdp) & points$che > 0 & points$gdp > 0
+  points <- points[usable_points, ]
   if (nrow(points) < 8) {
     return(list(ready = FALSE, n = nrow(points)))
   }
@@ -1885,6 +1896,7 @@ if (FUND$ready) {
     slice_max(year, n = 1)
   FUND$gdp <- if (nrow(gdp) > 0) list(value = gdp$value, year = gdp$year) else NULL
   FUND$share0 <- PROJ$share$base
+  FUND$has_population <- nrow(un_country) > 0
 
   # Each horizon and scenario: the extra spending a year, the deaths associated with it
   # (elasticity -0.13, other sources held) and the value of those lives at full income
@@ -2028,47 +2040,249 @@ We first write down the deck's rows in order, because every slide number below, 
 # rows of their own (key "<slide>-usd"); a country without local-currency data has no copy,
 # because its main slides are already in US$.
 # heading: what the contents slide prints; label: what it prints for a US$ copy or an annex
-# slide that uses a label (use_label), else the heading.
-DECK <- tibble::tribble(
-  ~key, ~group, ~annex, ~heading, ~label, ~use_label,
-  "k01", "front", NA, "Bottom line up front", NA, FALSE,
-  "p01", "front", NA, "How does the country compare with its peers?", NA, FALSE,
-  "o05", "front", NA, "How far is the country from the SDG health targets for 2030?", NA, FALSE,
-  "q09", "fiscal", NA, "The decomposition of government health spending", NA, FALSE,
-  "f01", "fiscal", NA, "Is revenue low, and does spending exceed it?", NA, FALSE,
-  "a3", "fiscal", NA, "What drove the change in government health spending?", NA, FALSE,
-  "p02", "fiscal", NA, "Is health spending shifting from households and donors to government?", NA, FALSE,
-  "f06", "fiscal", NA, "Who pays for health care if external financing falls?", NA, FALSE,
-  "a1", "efficiency", NA, "What is the main performance gap: health, financial protection, or both?", NA, FALSE,
-  "q02", "efficiency", NA, "Does the country achieve stronger financial protection for its spending?", NA, FALSE,
-  "p03", "efficiency", NA, "How close is the country to universal health coverage?", NA, FALSE,
-  "q03", "efficiency", NA, "Are financing and performance moving in the right direction?", NA, FALSE,
-  "bp01", "efficiency", NA, "Do budgets match coverage, and how is spending pooled?", NA, FALSE,
-  "wm01", "execution", NA, "Does the country have the health workforce it needs, and who pays for medicines?", NA, FALSE,
-  "q07", "execution", NA, "Does funding reach the services and populations with the greatest need?", NA, FALSE,
-  "bs", "projection", NA, "What is health budget space?", NA, FALSE,
-  "f03", "projection", NA, "How fast does total health spending grow with income?", NA, FALSE,
-  "f04", "projection", NA, "How far does the health budget grow if health keeps its share?", NA, FALSE,
-  "f05", "projection", NA, "How far could health's share of government spending rise?", NA, FALSE,
-  "q10", "projection", NA, "What fiscal space can growth and health prioritisation create?", NA, FALSE,
-  "q11", "projection", NA, "How much more funding is needed, and what would it buy?", NA, FALSE,
-  "divider", "divider", NA, "Annex", NA, FALSE,
-  "q09-usd", "annex", "A1", "The decomposition of government health spending", "Decomposition, US$", TRUE,
-  "q01-usd", "annex", "A2", "Does the country achieve better health for its spending?", "Health for spending, US$", TRUE,
-  "q02-usd", "annex", "A3", "Does the country achieve stronger financial protection for its spending?", "Financial protection, US$", TRUE,
-  "q04-usd", "annex", "A4", "Do health budgets translate into services?", "Budgets and services, US$", TRUE,
-  "f03-usd", "annex", "A5", "How fast does total health spending grow with income?", "Health spending and income, US$", TRUE,
-  "f04-usd", "annex", "A6", "How far does the health budget grow if health keeps its share?", "Passive projection, US$", TRUE,
-  "f05-usd", "annex", "A7", "How far could health's share of government spending rise?", "Health priority ladder, US$", TRUE,
-  "q10-usd", "annex", "A8", "What fiscal space can growth and health prioritisation create?", "Fiscal space, US$", TRUE,
-  "f06-usd", "annex", "A9", "Who pays for health care if external financing falls?", "Health spending by source, US$", TRUE,
-  "q11-usd", "annex", "A10", "How much more funding is needed, and what would it buy?", "Funding needed, US$", TRUE,
-  "o01", "annex", "A11", "Maternal mortality and health spending", "Maternal mortality and spending", TRUE,
-  "o02", "annex", "A12", "Tuberculosis and health spending", "Tuberculosis and spending", TRUE,
-  "o03", "annex", "A13", "Stunting and health spending", "Stunting and spending", TRUE,
-  "o04", "annex", "A14", "Under-five mortality and health spending", "Under-five mortality and spending", TRUE,
-  "q01", "annex", "A15", "Does the country achieve better health for its spending?", "Health for spending", FALSE,
-  "f02", "annex", "A16", "Does tax revenue reach the 15% of GDP threshold?", "Tax revenue threshold", FALSE
+# slide that uses a label (use_label), else the heading. We write each column in full, in the
+# order of the rows.
+DECK <- tibble(
+  key = c(
+    "k01",
+    "p01",
+    "o05",
+    "q09",
+    "f01",
+    "a3",
+    "p02",
+    "f06",
+    "a1",
+    "q02",
+    "p03",
+    "q03",
+    "bp01",
+    "wm01",
+    "q07",
+    "bs",
+    "f03",
+    "f04",
+    "f05",
+    "q10",
+    "q11",
+    "divider",
+    "q09-usd",
+    "q01-usd",
+    "q02-usd",
+    "q04-usd",
+    "f03-usd",
+    "f04-usd",
+    "f05-usd",
+    "q10-usd",
+    "f06-usd",
+    "q11-usd",
+    "o01",
+    "o02",
+    "o03",
+    "o04",
+    "q01",
+    "f02"
+  ),
+  group = c(
+    "front",
+    "front",
+    "front",
+    "fiscal",
+    "fiscal",
+    "fiscal",
+    "fiscal",
+    "fiscal",
+    "efficiency",
+    "efficiency",
+    "efficiency",
+    "efficiency",
+    "efficiency",
+    "execution",
+    "execution",
+    "projection",
+    "projection",
+    "projection",
+    "projection",
+    "projection",
+    "projection",
+    "divider",
+    "annex",
+    "annex",
+    "annex",
+    "annex",
+    "annex",
+    "annex",
+    "annex",
+    "annex",
+    "annex",
+    "annex",
+    "annex",
+    "annex",
+    "annex",
+    "annex",
+    "annex",
+    "annex"
+  ),
+  annex = c(
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A6",
+    "A7",
+    "A8",
+    "A9",
+    "A10",
+    "A11",
+    "A12",
+    "A13",
+    "A14",
+    "A15",
+    "A16"
+  ),
+  heading = c(
+    "Bottom line up front",
+    "How does the country compare with its peers?",
+    "How far is the country from the SDG health targets for 2030?",
+    "The decomposition of government health spending",
+    "Is revenue low, and does spending exceed it?",
+    "What drove the change in government health spending?",
+    "Is health spending shifting from households and donors to government?",
+    "Who pays for health care if external financing falls?",
+    "What is the main performance gap: health, financial protection, or both?",
+    "Does the country achieve stronger financial protection for its spending?",
+    "How close is the country to universal health coverage?",
+    "Are financing and performance moving in the right direction?",
+    "Do budgets match coverage, and how is spending pooled?",
+    "Does the country have the health workforce it needs, and who pays for medicines?",
+    "Does funding reach the services and populations with the greatest need?",
+    "What is health budget space?",
+    "How fast does total health spending grow with income?",
+    "How far does the health budget grow if health keeps its share?",
+    "How far could health's share of government spending rise?",
+    "What fiscal space can growth and health prioritisation create?",
+    "How much more funding is needed, and what would it buy?",
+    "Annex",
+    "The decomposition of government health spending",
+    "Does the country achieve better health for its spending?",
+    "Does the country achieve stronger financial protection for its spending?",
+    "Do health budgets translate into services?",
+    "How fast does total health spending grow with income?",
+    "How far does the health budget grow if health keeps its share?",
+    "How far could health's share of government spending rise?",
+    "What fiscal space can growth and health prioritisation create?",
+    "Who pays for health care if external financing falls?",
+    "How much more funding is needed, and what would it buy?",
+    "Maternal mortality and health spending",
+    "Tuberculosis and health spending",
+    "Stunting and health spending",
+    "Under-five mortality and health spending",
+    "Does the country achieve better health for its spending?",
+    "Does tax revenue reach the 15% of GDP threshold?"
+  ),
+  label = c(
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    NA,
+    "Decomposition, US$",
+    "Health for spending, US$",
+    "Financial protection, US$",
+    "Budgets and services, US$",
+    "Health spending and income, US$",
+    "Passive projection, US$",
+    "Health priority ladder, US$",
+    "Fiscal space, US$",
+    "Health spending by source, US$",
+    "Funding needed, US$",
+    "Maternal mortality and spending",
+    "Tuberculosis and spending",
+    "Stunting and spending",
+    "Under-five mortality and spending",
+    "Health for spending",
+    "Tax revenue threshold"
+  ),
+  use_label = c(
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    FALSE,
+    TRUE,
+    TRUE,
+    TRUE,
+    TRUE,
+    TRUE,
+    TRUE,
+    TRUE,
+    TRUE,
+    TRUE,
+    TRUE,
+    TRUE,
+    TRUE,
+    TRUE,
+    TRUE,
+    FALSE,
+    FALSE
+  )
 )
 DECK <- DECK[LCU_MAIN | !grepl("-usd$", DECK$key), ]
 DECK$pos <- seq_len(nrow(DECK)) + 2 # the cover is slide 1 and the contents slide 2
@@ -2106,8 +2320,13 @@ out[paste("Row", scatter_rows$pos[1])] <- paste0(
   ": maternal mortality, tuberculosis, stunting and under-five mortality against health spending"
 )
 other_annex <- annex_rows[annex_rows$key %in% c("q01", "f02"), ]
-out[paste("Row", other_annex$pos)] <- paste(other_annex$pos, toc_text[match(other_annex$key, DECK$key)])
-knitr::kable(data.frame(Slide = c(1, 2, DECK$pos), Title = c("Cover", "Contents", toc_text)), row.names = FALSE)
+out[paste("Row", other_annex$pos)] <- paste(
+  other_annex$pos, toc_text[match(other_annex$key, DECK$key)]
+)
+knitr::kable(
+  data.frame(Slide = c(1, 2, DECK$pos), Title = c("Cover", "Contents", toc_text)),
+  row.names = FALSE
+)
 
 slide_values[[2]] <- out
 knitr::kable(tibble::enframe(slide_values[[2]], name = "What the slide prints", value = "Value"))
@@ -2147,7 +2366,8 @@ chart_name <- Vectorize(function(iso) {
   if (iso %in% names(LADDER_ALIAS)) {
     return(LADDER_ALIAS[[iso]])
   }
-  n <- if (iso %in% names(SENT_ALIAS)) SENT_ALIAS[[iso]] else bare_name(countries$name[match(iso, countries$iso3)])
+  full <- countries$name[match(iso, countries$iso3)]
+  n <- if (iso %in% names(SENT_ALIAS)) SENT_ALIAS[[iso]] else bare_name(full)
   ifelse(nchar(n) <= 18, n, iso)
 }, USE.NAMES = FALSE)
 # the sentence with its first letter in capitals ("the Philippines" to "The Philippines")
@@ -3355,7 +3575,8 @@ if (!is.null(MED$avail)) {
   )
 } else {
   avail_sentence <- paste0(
-    "Global data do not show whether ", poss(CNAME), " facilities have essential medicines in stock."
+    "Global data do not show whether ", poss(CNAME),
+    " facilities have essential medicines in stock."
   )
 }
 PAYERS <- NULL # the payers of the latest year with a split, for the pie
@@ -3407,7 +3628,9 @@ if (!MED$ready) {
   }
   if (!is.null(PAYERS) && nrow(PAYERS) > 0) {
     for (i in seq_len(nrow(PAYERS))) {
-      out[paste("Legend:", PAYERS$label[i])] <- paste0(PAYERS$label[i], ": ", num(PAYERS$v[i], 0), "%")
+      out[paste("Legend:", PAYERS$label[i])] <- paste0(
+        PAYERS$label[i], ": ", num(PAYERS$v[i], 0), "%"
+      )
       if (PAYERS$share[i] >= 0.12) {
         out[paste("Slice:", PAYERS$label[i])] <- paste0(num(PAYERS$v[i], 0), "%")
       }
@@ -3429,10 +3652,14 @@ if (!MED$ready) {
 }
 if (!WF$ready && MED$ready) out["Lead"] <- MED_LEAD
 if (!WF$ready && !MED$ready) {
-  out["Lead"] <- paste0("Workforce density and medicine spending are not published for ", CNAME, ".")
+  out["Lead"] <- paste0(
+    "Workforce density and medicine spending are not published for ", CNAME, "."
+  )
 }
 slide_values[[POS[["wm01"]]]] <- out
-knitr::kable(tibble::enframe(slide_values[[POS[["wm01"]]]], name = "What the slide prints", value = "Value"))
+knitr::kable(tibble::enframe(
+  slide_values[[POS[["wm01"]]]], name = "What the slide prints", value = "Value"
+))
 
 # The workforce figure: the country's density, the income-group median and the WHO threshold
 if (WF$ready) {
@@ -3488,9 +3715,13 @@ if (!is.null(PAYERS) && nrow(PAYERS) > 0) {
       ),
       drop = TRUE
     ) +
-    labs(title = paste0("Who paid for medicines bought outside a visit or a stay, ", split_row$year)) +
+    labs(
+      title = paste0("Who paid for medicines bought outside a visit or a stay, ", split_row$year)
+    ) +
     theme_void(base_family = "Open Sans") +
-    theme(legend.position = "right", plot.title = element_text(face = "bold", colour = WB[["dark"]]))
+    theme(
+      legend.position = "right", plot.title = element_text(face = "bold", colour = WB[["dark"]])
+    )
 }
 ```
 
@@ -3598,7 +3829,9 @@ if (!PREV$ready && nrow(NEED) == 0) {
     "How ", poss(CNAME), " government health spending divides between prevention and",
     " treatment is not published up to ", MAX_YEAR, "."
   )
-  out["Message"] <- "Not available: no need measure can be compared with the income-group median either."
+  out["Message"] <- paste0(
+    "Not available: no need measure can be compared with the income-group median either."
+  )
 } else if (!PREV$ready) {
   # No split of spending by function: the slide shows need against the median instead, up to
   # eight measures
@@ -3628,7 +3861,10 @@ if (!PREV$ready && nrow(NEED) == 0) {
     "Each measure is divided by the ", ADJ, " median; coverage is the share not reached (gaps ",
     "under 5 points count as 5). Values use each measure's own unit."
   )
-  out["Side sentence"] <- "How spending is shared across regions, population groups and programmes is not in global data."
+  out["Side sentence"] <- paste0(
+    "How spending is shared across regions, population groups and programmes is not in global ",
+    "data."
+  )
 } else {
   prev_points <- PREV$pts
   last <- prev_points[nrow(prev_points), ]
@@ -3662,7 +3898,9 @@ if (!PREV$ready && nrow(NEED) == 0) {
     # the years inside the drawn span that have no data, named in the note
     missing_years <- c()
     for (i in seq_len(nrow(FN_PTS))[-1]) {
-      missing_years <- c(missing_years, seq_len(FN_PTS$year[i] - FN_PTS$year[i - 1] - 1) + FN_PTS$year[i - 1])
+      missing_years <- c(
+        missing_years, seq_len(FN_PTS$year[i] - FN_PTS$year[i - 1] - 1) + FN_PTS$year[i - 1]
+      )
     }
     skipped_note <- ""
     if (length(missing_years) > 0) {
@@ -3679,7 +3917,8 @@ if (!PREV$ready && nrow(NEED) == 0) {
       }
     }
     out["Figure note"] <- paste0(
-      "Share of ", OF_SHORT[[PREV$tier]], " by health care function (SHA 2011; ", TIER_NOTE[[PREV$tier]], "), ", min(FN_PTS$year),
+      "Share of ", OF_SHORT[[PREV$tier]], " by health care function (SHA 2011; ",
+      TIER_NOTE[[PREV$tier]], "), ", min(FN_PTS$year),
       " to ", max(FN_PTS$year), ". Other or not allocated includes HC.9 and any part not ",
       "covered by reported functions.", skipped_note,
       if (any(FN_PTS$year %in% covid_years)) {
@@ -3744,7 +3983,9 @@ if (!PREV$ready && nrow(NEED) == 0) {
   out["Side sentence"] <- "Global data do not show spending shares by region or population group."
 }
 slide_values[[POS[["q07"]]]] <- out
-knitr::kable(tibble::enframe(slide_values[[POS[["q07"]]]], name = "What the slide prints", value = "Value"))
+knitr::kable(tibble::enframe(
+  slide_values[[POS[["q07"]]]], name = "What the slide prints", value = "Value"
+))
 
 if (AREA) {
   # The area chart: the functions stacked, curative care at the bottom; the years with data are
@@ -3754,7 +3995,9 @@ if (AREA) {
     pivot_longer(all_of(FN_GROUPS$key), names_to = "key", values_to = "v") |>
     mutate(fn = factor(FN_GROUPS$label[match(key, FN_GROUPS$key)], levels = rev(FN_GROUPS$label)))
   shown_fn <- FN_GROUPS$label[vapply(FN_GROUPS$key, function(k) any(FN_PTS[[k]] >= 0.5), TRUE)]
-  every_other <- if (nrow(FN_PTS) <= 9) seq_len(nrow(FN_PTS)) else union(seq(1, nrow(FN_PTS), by = 2), nrow(FN_PTS))
+  every_other <- if (nrow(FN_PTS) <= 9) seq_len(nrow(FN_PTS)) else union(
+    seq(1, nrow(FN_PTS), by = 2), nrow(FN_PTS)
+  )
   ggplot(areas, aes(step, v, fill = fn)) +
     geom_area(colour = NA) +
     scale_fill_manual(
@@ -3766,7 +4009,9 @@ if (AREA) {
       ),
       breaks = shown_fn
     ) +
-    scale_x_continuous(breaks = every_other, labels = FN_PTS$year[every_other], expand = expansion(mult = c(0, 0.05))) +
+    scale_x_continuous(
+      breaks = every_other, labels = FN_PTS$year[every_other], expand = expansion(mult = c(0, 0.05))
+    ) +
     scale_y_continuous(limits = c(0, 100), expand = expansion(mult = c(0, 0))) +
     labs(
       title = paste0("Share of ", OF_SHORT[[PREV$tier]], " by health care function"),
@@ -4019,7 +4264,9 @@ slide_values[[POS[["bs"]]]] <- c(
     "and its peers."
   )
 )
-knitr::kable(tibble::enframe(slide_values[[POS[["bs"]]]], name = "What the slide prints", value = "Value"))
+knitr::kable(tibble::enframe(
+  slide_values[[POS[["bs"]]]], name = "What the slide prints", value = "Value"
+))
 ```
 
 ## How fast does total health spending grow with income?
@@ -4038,13 +4285,21 @@ make_kit <- function(lcu) {
     # per person: "KES 1,190", "US$8.5", a minus sign in front of a negative amount
     pp = function(v) {
       vapply(v, function(x) {
-        if (!is.finite(x)) NA_TXT else paste0(ifelse(x < 0, "-", ""), fmt_money(abs(x), if (lcu) "local" else "US$"))
+        if (!is.finite(x)) NA_TXT else paste0(
+          ifelse(x < 0, "-", ""), fmt_money(abs(x), if (lcu) "local" else "US$")
+        )
       }, "")
     },
     # the amount without its currency code
     bare = function(v) {
       vapply(v, function(x) {
-        if (!is.finite(x)) NA_TXT else if (lcu) sub(paste0(CODE, NB), "", fmt_money(x), fixed = TRUE) else num(x, ifelse(abs(x) < 10, 1, 0))
+        if (!is.finite(x)) {
+          NA_TXT
+        } else if (lcu) {
+          sub(paste0(CODE, NB), "", fmt_money(x), fixed = TRUE)
+        } else {
+          num(x, ifelse(abs(x) < 10, 1, 0))
+        }
       }, "")
     },
     # a chart axis in one unit: the divisor and the label ("KES billion", "US$ million")
@@ -4071,7 +4326,10 @@ num_by <- function(x, digits, ...) {
 }
 # a signed number as the deck prints it: a plus or minus sign, none for exactly zero
 signed_num <- function(x, digits = 1) {
-  ifelse(x > 0, paste0("+", num(abs(x), digits)), ifelse(x < 0, paste0("-", num(abs(x), digits)), num(0, digits)))
+  ifelse(
+    x > 0, paste0("+", num(abs(x), digits)),
+    ifelse(x < 0, paste0("-", num(abs(x), digits)), num(0, digits))
+  )
 }
 # the width test of the deck's two-line lead: the first wording that fits, else the last
 first_fit <- function(candidates, bold_figures_wider = FALSE) {
@@ -4125,11 +4383,16 @@ F03_VALUES <- function(lcu, tag = NULL) {
       "Too few years of current health spending and GDP are published to estimate how spending ",
       "moves with income in ", sent_name(ISO), "."
     )
-    out["Message"] <- "Not available: fewer than eight years of current health spending and GDP per person are published for this country."
+    out["Message"] <- paste0(
+      "Not available: fewer than eight years of current health spending and GDP per person are ",
+      "published for this country."
+    )
     return(list(values = out))
   }
   e <- F03$el
-  pace_word <- c(weo = "on the IMF growth path", past = "if past growth continues", none = "with no growth path")[[PROJ$growth$source]]
+  pace_word <- c(
+    weo = "on the IMF growth path", past = "if past growth continues", none = "with no growth path"
+  )[[PROJ$growth$source]]
   relation <- if (e$b >= 0) {
     paste0("rose <b>", num(e$b, 2), "%</b> for each 1% rise in GDP per person")
   } else {
@@ -4165,7 +4428,9 @@ F03_VALUES <- function(lcu, tag = NULL) {
   out["Left heading"] <- paste0("Health spending and GDP per person, ", e$y0, " to ", e$y1)
   out["Latest year label"] <- as.character(e$y1)
   out["First year label"] <- as.character(e$y0)
-  out["X axis"] <- paste0("GDP per person, ", ax$label, if (k$lcu) "" else " at 2023 prices", " (log)")
+  out["X axis"] <- paste0(
+    "GDP per person, ", ax$label, if (k$lcu) "" else " at 2023 prices", " (log)"
+  )
   out["Y axis"] <- paste0("Health spending per person, ", ay$label, " (log)")
   out["Left note"] <- paste0(
     "One dot per year; dashed line: fitted slope ", num(e$b, 2), " (95% interval ", num(e$lo, 2),
@@ -4193,25 +4458,38 @@ F03_VALUES <- function(lcu, tag = NULL) {
     out["Right heading"] <- paste0("Projected health spending per person, ", axc$label)
     out["Right note"] <- paste0(
       p$year[1], ": WHO GHED; later years projected with the elasticity on ",
-      if (PROJ$growth$source == "weo") "the IMF's real GDP per person growth" else "past GDP growth",
+      if (PROJ$growth$source == "weo") {
+        "the IMF's real GDP per person growth"
+      } else {
+        "past GDP growth"
+      },
       ". All sources of current health spending."
     )
   } else {
-    out["Right message"] <- "No projection: no GDP per person path to 2030 is available for this country."
+    out["Right message"] <- paste0(
+      "No projection: no GDP per person path to 2030 is available for this country."
+    )
   }
   list(values = out, kit = k, axis = list(x = ax, y = ay))
 }
 F03_MAIN <- F03_VALUES(LCU_MAIN)
 slide_values[[POS[["f03"]]]] <- F03_MAIN$values
-knitr::kable(tibble::enframe(slide_values[[POS[["f03"]]]], name = "What the slide prints", value = "Value"))
+knitr::kable(tibble::enframe(
+  slide_values[[POS[["f03"]]]], name = "What the slide prints", value = "Value"
+))
 
 # The figure: the fit on the left, the projection on the right
 if (F03$ready) {
   k <- F03_MAIN$kit
   scatter_data <- F03$el$points |>
-    mutate(x = gdp * k$conv(1, BASE) / F03_MAIN$axis$x$div, y = che * k$conv(1, BASE) / F03_MAIN$axis$y$div)
+    mutate(
+      x = gdp * k$conv(1, BASE) / F03_MAIN$axis$x$div,
+      y = che * k$conv(1, BASE) / F03_MAIN$axis$y$div
+    )
   left <- ggplot(scatter_data, aes(x, y)) +
-    geom_smooth(method = "lm", formula = y ~ x, se = FALSE, colour = WB[["muted"]], linetype = "dashed") +
+    geom_smooth(
+      method = "lm", formula = y ~ x, se = FALSE, colour = WB[["muted"]], linetype = "dashed"
+    ) +
     geom_point(colour = WB[["mid"]], size = 2.4) +
     geom_point(data = tail(scatter_data, 1), colour = WB[["teal"]], size = 3.6) +
     geom_text(data = tail(scatter_data, 1), aes(label = year), hjust = -0.3, fontface = "bold") +
@@ -4220,7 +4498,9 @@ if (F03$ready) {
     scale_y_log10() +
     labs(
       title = paste0("Health spending and GDP per person, ", F03$el$y0, " to ", F03$el$y1),
-      x = paste0("GDP per person, ", F03_MAIN$axis$x$label, if (k$lcu) "" else " at 2023 prices", " (log)"),
+      x = paste0(
+        "GDP per person, ", F03_MAIN$axis$x$label, if (k$lcu) "" else " at 2023 prices", " (log)"
+      ),
       y = paste0("Health spending per person, ", F03_MAIN$axis$y$label, " (log)")
     ) +
     theme_deck()
@@ -4231,7 +4511,9 @@ if (F03$ready) {
     right <- ggplot(mutate(F03$path, v = amounts / axc$div), aes(factor(year), v)) +
       geom_col(fill = WB[["teal"]], width = 0.66) +
       scale_y_continuous(expand = expansion(mult = c(0, 0.08))) +
-      labs(title = paste0("Projected health spending per person, ", axc$label), x = NULL, y = NULL) +
+      labs(
+        title = paste0("Projected health spending per person, ", axc$label), x = NULL, y = NULL
+      ) +
       theme_deck()
     print(right)
   }
@@ -4263,7 +4545,10 @@ if (PROJ$ready) {
         return(split_rev)
       }
       w <- weo_at("revenue", y)
-      ifelse(is.finite(w) & is.finite(weo_rev_base) & weo_rev_base > 0, split_rev * w / weo_rev_base, NA_real_)
+      ifelse(
+        is.finite(w) & is.finite(weo_rev_base) & weo_rev_base > 0, split_rev * w / weo_rev_base,
+        NA_real_
+      )
     }
     F04$rows <- rows |>
       mutate(
@@ -4280,7 +4565,10 @@ F04_VALUES <- function(lcu, tag = NULL) {
   out <- c()
   if (!is.null(tag)) out["Annex tag"] <- paste("Annex", tag)
   if (!F04$ready) {
-    out["Lead"] <- "No fiscal space projection is available for this country, so the annual path cannot be shown."
+    out["Lead"] <- paste0(
+      "No fiscal space projection is available for this country, so the annual path cannot be ",
+      "shown."
+    )
     out["Message"] <- "Not available: no fiscal space projection to 2030 for this country."
     return(list(values = out))
   }
@@ -4290,7 +4578,9 @@ F04_VALUES <- function(lcu, tag = NULL) {
   z <- d[nrow(d), ]
   pc <- function(x) num(x, 1, suffix = "%")
   growth_gdp <- (z$gdp_pc / a$gdp_pc - 1) * 100
-  growth_word <- paste0(ifelse(growth_gdp >= 0, "grows", "falls"), " ", num(abs(growth_gdp), 0), "%")
+  growth_word <- paste0(
+    ifelse(growth_gdp >= 0, "grows", "falls"), " ", num(abs(growth_gdp), 0), "%"
+  )
   moves <- paste0(
     "government health spending per person moves from <b>", k$pp(k$conv(a$ghe, b_year)), "</b> in ",
     a$year, " to <b>", k$pp(k$conv(z$ghe, b_year)), "</b> in ", z$year
@@ -4372,7 +4662,8 @@ F04_VALUES <- function(lcu, tag = NULL) {
   }
   out["Note"] <- paste0(
     a$year, ": WHO GHED", if (F04$split) " and IMF net lending" else "",
-    "; later years: IMF World Economic Outlook paths applied to ", a$year, ", health's share held. ",
+    "; later years: IMF World Economic Outlook paths applied to ", a$year,
+    ", health's share held. ",
     if (k$lcu) k$note else "US$ at base-year prices", ".",
     if (!HAS_LCU) paste0(" ", FALLBACK_NOTE) else ""
   )
@@ -4380,7 +4671,9 @@ F04_VALUES <- function(lcu, tag = NULL) {
 }
 F04_MAIN <- F04_VALUES(LCU_MAIN)
 slide_values[[POS[["f04"]]]] <- F04_MAIN$values
-knitr::kable(tibble::enframe(slide_values[[POS[["f04"]]]], name = "What the slide prints", value = "Value"))
+knitr::kable(tibble::enframe(
+  slide_values[[POS[["f04"]]]], name = "What the slide prints", value = "Value"
+))
 # The slide's table: every year from the base year to 2030
 if (!is.null(F04_MAIN$table)) knitr::kable(F04_MAIN$table, align = "lrrrrr")
 ```
@@ -4410,10 +4703,11 @@ F05_VALUES <- function(lcu, tag = NULL) {
   # each step: its share, its value per person at its horizon, and its verdict
   steps <- LADDER |>
     mutate(
-      year = ifelse(h > 0, PROJ$start + h, b_year),
+      year = ifelse(.data$h > 0, PROJ$start + .data$h, b_year),
       share = s0 + step,
-      value = ifelse(h > 0, PROJ$rows$prio[match(PROJ$start + h, PROJ$rows$year)], NA_real_),
-      trend = ifelse(h > 0, PROJ$rows$trend[match(PROJ$start + h, PROJ$rows$year)], ghe0),
+      row_at = match(.data$year, PROJ$rows$year),
+      value = ifelse(.data$h > 0, PROJ$rows$prio[.data$row_at], NA_real_),
+      trend = ifelse(.data$h > 0, PROJ$rows$trend[.data$row_at], ghe0),
       verdict = vapply(LA$verdicts, function(v) if (is.null(v)) NA_character_ else v$text, "")
     )
   reach <- steps[4, ]
@@ -4422,7 +4716,11 @@ F05_VALUES <- function(lcu, tag = NULL) {
     paste0(
       ", against a change of <b>", signed_num(LA$own, 2), "</b> points in ", name_own, " from ",
       LA$y0, " to ", LA$y1,
-      if (is.finite(LA$median)) paste0(" and ", signed_num(LA$median, 2), " at the ", ADJ, " median") else ""
+      if (is.finite(LA$median)) {
+        paste0(" and ", signed_num(LA$median, 2), " at the ", ADJ, " median")
+      } else {
+        ""
+      }
     )
   } else {
     ""
@@ -4438,7 +4736,10 @@ F05_VALUES <- function(lcu, tag = NULL) {
       "; +1.5 points by ", reach$year, " add <b>", k$pp(k$conv(reach$value, b_year)),
       "</b> per person",
       if (is.finite(LA$own)) {
-        paste0("; ", name_own, " moved <b>", signed_num(LA$own, 2), "</b> points from ", LA$y0, " to ", LA$y1)
+        paste0(
+          "; ", name_own, " moved <b>", signed_num(LA$own, 2), "</b> points from ", LA$y0, " to ",
+          LA$y1
+        )
       } else {
         ""
       },
@@ -4466,7 +4767,9 @@ F05_VALUES <- function(lcu, tag = NULL) {
     } else {
       paste0("Passive scenario to ", reach$year, ": ", k$pp(k$conv(reach$trend, b_year)))
     }
-    out[paste("Card", i)] <- paste(s$label, num(s$share, 1, suffix = "%"), when, value_text, verdict_text)
+    out[paste("Card", i)] <- paste(
+      s$label, num(s$share, 1, suffix = "%"), when, value_text, verdict_text
+    )
   }
   # the chart of five-year changes: the comparators, the country and the group median
   chart_rows <- bind_rows(
@@ -4475,7 +4778,10 @@ F05_VALUES <- function(lcu, tag = NULL) {
     if (is.finite(LA$own)) tibble(label = chart_name(ISO), value = LA$own, kind = "country"),
     if (is.finite(LA$median)) {
       median_label <- paste(ADJ_CAP, "median")
-      tibble(label = if (nchar(median_label) <= 26) median_label else "Income-group median", value = LA$median, kind = "median")
+      tibble(
+        label = if (nchar(median_label) <= 26) median_label else "Income-group median",
+        value = LA$median, kind = "median"
+      )
     }
   )
   has_chart <- nrow(LA$reach) > 0 || nrow(LA$stretch) > 0 || is.finite(LA$own)
@@ -4490,7 +4796,9 @@ F05_VALUES <- function(lcu, tag = NULL) {
     out["Reach line"] <- "+1.5"
     out["Chart axis"] <- paste0("Change in health's share, ", LA$y0, " to ", LA$y1, ", points")
   } else {
-    out["Chart message"] <- "No past change in the health share is published for this country or its comparators."
+    out["Chart message"] <- paste0(
+      "No past change in the health share is published for this country or its comparators."
+    )
   }
   if (is.finite(LA$own)) {
     out["Side 1"] <- paste0(
@@ -4499,7 +4807,8 @@ F05_VALUES <- function(lcu, tag = NULL) {
     )
   }
   out["Side 2"] <- paste0(
-    LA$reached, " of ", LA$n_peers, " ", ADJ, " peers raised their share by 1.5 points or more over those five years."
+    LA$reached, " of ", LA$n_peers, " ", ADJ,
+    " peers raised their share by 1.5 points or more over those five years."
   )
   if (is.finite(per_point)) {
     out["Side 3"] <- paste0(
@@ -4516,7 +4825,9 @@ F05_VALUES <- function(lcu, tag = NULL) {
 }
 F05_MAIN <- F05_VALUES(LCU_MAIN)
 slide_values[[POS[["f05"]]]] <- F05_MAIN$values
-knitr::kable(tibble::enframe(slide_values[[POS[["f05"]]]], name = "What the slide prints", value = "Value"))
+knitr::kable(tibble::enframe(
+  slide_values[[POS[["f05"]]]], name = "What the slide prints", value = "Value"
+))
 
 if (!is.null(F05_MAIN$steps)) {
   # the four steps of the ladder, valued per person and checked against the past
@@ -4525,8 +4836,14 @@ if (!is.null(F05_MAIN$steps)) {
     transmute(
       Step = label,
       `Health share` = num(share, 1, suffix = "%"),
-      Change = ifelse(key == "protect", paste0("Keep today's share (", PROJ$base$year, ")"), paste0("+", num(step, 1), " points ", sub("within ", "in ", when))),
-      `Per person` = ifelse(key == "protect", k$pp(k$conv(PROJ$base$ghe_pc, PROJ$base$year)), paste0("+", k$pp(k$conv(value, PROJ$base$year)))),
+      Change = ifelse(
+        key == "protect", paste0("Keep today's share (", PROJ$base$year, ")"),
+        paste0("+", num(step, 1), " points ", sub("within ", "in ", when))
+      ),
+      `Per person` = ifelse(
+        key == "protect", k$pp(k$conv(PROJ$base$ghe_pc, PROJ$base$year)),
+        paste0("+", k$pp(k$conv(value, PROJ$base$year)))
+      ),
       Verdict = ifelse(is.na(verdict), "", verdict)
     )
   print(knitr::kable(cards))
@@ -4545,7 +4862,9 @@ if (!is.null(F05_MAIN$chart)) {
     ) +
     scale_x_continuous(expand = expansion(mult = c(0.05, 0.15))) +
     labs(
-      title = paste0("Change in health's share of government spending, ", PROJ$ladder$y0, " to ", PROJ$ladder$y1),
+      title = paste0(
+        "Change in health's share of government spending, ", PROJ$ladder$y0, " to ", PROJ$ladder$y1
+      ),
       x = paste0("Change in health's share, ", PROJ$ladder$y0, " to ", PROJ$ladder$y1, ", points"),
       y = NULL
     ) +
@@ -4559,15 +4878,24 @@ What fiscal space can growth and health prioritisation create? Projected changes
 
 ```{r slide-q10-fiscal-space}
 # Fixed wording of the slide that carries digits: the ladder's steps in the legend and the note
-TEMPLATE_B <- c(TEMPLATE_B, "\\+0\\.5, \\+1 and \\+1\\.5 points", "\\+0\\.5 point", "\\+1\\.5 points?", "\\+1\\.5-point", "\\+1 in 3 years")
+TEMPLATE_B <- c(
+  TEMPLATE_B, "\\+0\\.5, \\+1 and \\+1\\.5 points", "\\+0\\.5 point", "\\+1\\.5 points?",
+  "\\+1\\.5-point", "\\+1 in 3 years"
+)
 
 Q10_VALUES <- function(lcu, tag = NULL) {
   k <- make_kit(lcu)
   out <- c()
   if (!is.null(tag)) out["Annex tag"] <- paste("Annex", tag)
   if (!PROJ$ready) {
-    out["Lead"] <- "Government health spending and its parts are not published for one common year, so fiscal space cannot be estimated."
-    out["Message"] <- "Not available: the global data do not publish GDP, government spending and its health share for one common year for this country."
+    out["Lead"] <- paste0(
+      "Government health spending and its parts are not published for one common year, so fiscal ",
+      "space cannot be estimated."
+    )
+    out["Message"] <- paste0(
+      "Not available: the global data do not publish GDP, government spending and its health ",
+      "share for one common year for this country."
+    )
     return(list(values = out))
   }
   b_year <- PROJ$base$year
@@ -4596,7 +4924,11 @@ Q10_VALUES <- function(lcu, tag = NULL) {
     } else if (growth_source == "past") {
       paste0(
         "With past growth of ", num(PROJ$growth$rate, 1), "% a year assumed",
-        if (paren) paste0(" (", if (b_year < 2019) "early base year" else "no IMF projection", ")") else "",
+        if (paren) {
+          paste0(" (", if (b_year < 2019) "early base year" else "no IMF projection", ")")
+        } else {
+          ""
+        },
         ","
       )
     } else {
@@ -4605,7 +4937,8 @@ Q10_VALUES <- function(lcu, tag = NULL) {
   }
   head_text <- function(m, paren) {
     paste0(
-      lead_open(paren), " government health spending moves from <b>", money(base), "</b> per person (",
+      lead_open(paren), " government health spending moves from <b>", money(base),
+      "</b> per person (",
       b_year, ") to <b>", m(last_row$trend), "</b> by ", last_row$year
     )
   }
@@ -4614,25 +4947,32 @@ Q10_VALUES <- function(lcu, tag = NULL) {
   if (growth_source == "weo" && nrow(near_row) > 0) {
     passive <- function(m, with_note) {
       paste0(
-        "Passive scenario", if (with_note) " (health's share unchanged)" else "", ": <b>", money(base),
+        "Passive scenario", if (with_note) " (health's share unchanged)" else "", ": <b>",
+        money(base),
         "</b> per person in ", b_year, ", <b>", m(near_row$trend), "</b> in ", near_row$year,
         " and <b>", m(last_row$trend), "</b> in ", last_row$year, "."
       )
     }
     ladder_says <- list(
-      function(m) paste0(
-        passive(m, TRUE), " The ladder (+0.5 point by ", near_row$year, ", +1.5 points by ",
-        last_row$year, ") sets spending at <b>", m(near_row$priority), "</b> and <b>",
-        m(last_row$priority), "</b>."
-      ),
-      function(m) paste0(
-        passive(m, TRUE), " The ladder sets spending at <b>", m(near_row$priority), "</b> and <b>",
-        m(last_row$priority), "</b>."
-      ),
-      function(m) paste0(
-        passive(m, FALSE), " The ladder sets spending at <b>", m(near_row$priority), "</b> and <b>",
-        m(last_row$priority), "</b>."
-      )
+      function(m) {
+        paste0(
+          passive(m, TRUE), " The ladder (+0.5 point by ", near_row$year, ", +1.5 points by ",
+          last_row$year, ") sets spending at <b>", m(near_row$priority), "</b> and <b>",
+          m(last_row$priority), "</b>."
+        )
+      },
+      function(m) {
+        paste0(
+          passive(m, TRUE), " The ladder sets spending at <b>", m(near_row$priority),
+          "</b> and <b>", m(last_row$priority), "</b>."
+        )
+      },
+      function(m) {
+        paste0(
+          passive(m, FALSE), " The ladder sets spending at <b>", m(near_row$priority),
+          "</b> and <b>", m(last_row$priority), "</b>."
+        )
+      }
     )
     candidates <- unlist(lapply(ladder_says, function(f) lapply(forms, function(m) f(m))))
     lead <- first_fit(candidates)
@@ -4643,16 +4983,25 @@ Q10_VALUES <- function(lcu, tag = NULL) {
       } else {
         c(text_of(money, TRUE), text_of(money, FALSE))
       }
-      if (lcu) first_fit(options) else if (lead_width(options[1]) <= LEAD_LIMIT) options[1] else options[2]
+      if (lcu) {
+        first_fit(options)
+      } else if (lead_width(options[1]) <= LEAD_LIMIT) {
+        options[1]
+      } else {
+        options[2]
+      }
     }
     with_step <- function(m, paren) {
       paste0(
-        head_text(m, paren), "; the ladder (+1.5 points by ", last_row$year, ") sets spending at <b>",
+        head_text(m, paren), "; the ladder (+1.5 points by ", last_row$year,
+        ") sets spending at <b>",
         m(last_row$priority), "</b>."
       )
     }
     without_step <- function(m, paren) {
-      paste0(head_text(m, paren), "; the ladder sets spending at <b>", m(last_row$priority), "</b>.")
+      paste0(
+        head_text(m, paren), "; the ladder sets spending at <b>", m(last_row$priority), "</b>."
+      )
     }
     lead <- first_form(with_step)
     if (lead_width(lead) > LEAD_LIMIT) lead <- first_form(without_step)
@@ -4689,9 +5038,14 @@ Q10_VALUES <- function(lcu, tag = NULL) {
   min_neg <- min(0, rowSums(pmin(parts, 0)))
   plot_width <- 1000 - 168 - 24
   span <- (max_pos - min_neg) / max(0.3, (plot_width - end_width) / plot_width)
-  part_names <- c(growth = "economic growth", budget = "government budget", prio = "reprioritisation")
+  part_names <- c(
+    growth = "economic growth", budget = "government budget", prio = "reprioritisation"
+  )
   is_estimate <- rows$year == start_year & start_year != b_year & !(rows$h %in% HORIZONS)
-  row_labels <- paste(rows$year, ifelse(is_estimate, "estimate", paste0("in ", rows$h, " year", ifelse(rows$h == 1, "", "s"))))
+  row_labels <- paste(
+    rows$year,
+    ifelse(is_estimate, "estimate", paste0("in ", rows$h, " year", ifelse(rows$h == 1, "", "s")))
+  )
   for (r in seq_len(nrow(rows))) {
     for (part in names(part_names)) {
       change <- rows[[part]][r]
@@ -4705,10 +5059,14 @@ Q10_VALUES <- function(lcu, tag = NULL) {
     out[paste0("Level reached, ", rows$year[r])] <- level_labels[r]
     out[paste0("Row label, ", rows$year[r])] <- row_labels[r]
   }
-  out["Axis"] <- paste0("Change from ", b_year, ", ", axis_unit, " per person at ", b_year, " prices")
+  out["Axis"] <- paste0(
+    "Change from ", b_year, ", ", axis_unit, " per person at ", b_year, " prices"
+  )
   out["Legend"] <- paste(
     c(
-      if (growth_source != "none") if (growth_source == "past") "Economic growth (past trend)" else "Economic growth",
+      if (growth_source != "none") {
+        if (growth_source == "past") "Economic growth (past trend)" else "Economic growth"
+      },
       if (budget_source == "weo") "Government budget",
       "Health priority ladder (+0.5, +1 and +1.5 points)"
     ),
@@ -4721,18 +5079,35 @@ Q10_VALUES <- function(lcu, tag = NULL) {
     if (budget_source == "weo") "general government spending, % of GDP"
   )
   note <- if (lcu) {
-    paste0(k$note, if (growth_source == "weo") paste0(": the IMF's real growth applied to ", b_year, " values") else "", ".")
+    paste0(
+      k$note,
+      if (growth_source == "weo") {
+        paste0(": the IMF's real growth applied to ", b_year, " values")
+      } else {
+        ""
+      },
+      "."
+    )
   } else {
     paste0("US$ at ", b_year, " prices and exchange rates.")
   }
   if (length(imf_series) > 0) {
     note <- paste(note, paste0(
       "IMF World Economic Outlook, October 2026: ", paste(imf_series, collapse = " and "),
-      if (is.finite(PROJ$imf_actual)) paste0(", actual to ", PROJ$imf_actual, ", projected after") else "", "."
+      if (is.finite(PROJ$imf_actual)) {
+        paste0(", actual to ", PROJ$imf_actual, ", projected after")
+      } else {
+        ""
+      },
+      "."
     ))
   }
   if (growth_source == "past") {
-    why_no_imf <- if (b_year < 2019) "IMF series not used for a base year before 2019" else "no IMF projection"
+    why_no_imf <- if (b_year < 2019) {
+      "IMF series not used for a base year before 2019"
+    } else {
+      "no IMF projection"
+    }
     note <- paste(note, paste0(
       cap_first(why_no_imf), ": past growth of ", num(PROJ$growth$rate, 1), "% a year (",
       PROJ$growth$y0, " to ", PROJ$growth$y1, ") assumed."
@@ -4769,7 +5144,8 @@ Q10_VALUES <- function(lcu, tag = NULL) {
   same_way <- growth_source != "none" && last_row$growth >= 0 && last_row$budget >= 0
   budget_part <- if (budget_source == "weo") {
     paste0(
-      "the IMF's budget outlook ", if (same_way) "" else paste0(if (last_row$budget >= 0) "adds " else "takes away "),
+      "the IMF's budget outlook ",
+      if (same_way) "" else paste0(if (last_row$budget >= 0) "adds " else "takes away "),
       money(abs(last_row$budget)), " per person"
     )
   } else {
@@ -4778,13 +5154,19 @@ Q10_VALUES <- function(lcu, tag = NULL) {
   compare <- if (is.finite(PROJ$comp$share_median)) {
     paste0(
       " (", ADJ, " median ", num(PROJ$comp$share_median, 1, suffix = "%"),
-      if (is.finite(PROJ$comp$share_q3)) paste0(", top quarter ", num(PROJ$comp$share_q3, 1, suffix = "%")) else "", ")"
+      if (is.finite(PROJ$comp$share_q3)) {
+        paste0(", top quarter ", num(PROJ$comp$share_q3, 1, suffix = "%"))
+      } else {
+        ""
+      },
+      ")"
     )
   } else {
     ""
   }
   out["Medium-term"] <- paste0(
-    "Medium-term strategic outlook (to ", last_row$year, "): in the passive scenario, ", growth_part,
+    "Medium-term strategic outlook (to ", last_row$year, "): in the passive scenario, ",
+    growth_part,
     " and ", budget_part, "; the increase attributable to reprioritisation toward health, the ",
     "ladder's +1.5 points to a share of ", num(last_row$share, 1, suffix = "%"), compare, ", adds ",
     money(last_row$prio), " more."
@@ -4792,7 +5174,10 @@ Q10_VALUES <- function(lcu, tag = NULL) {
   LA <- PROJ$ladder
   reach_verdict <- LA$verdicts[["reach"]]
   out["Ladder check"] <- if (!is.finite(LA$own) || is.null(reach_verdict)) {
-    "Ladder check: the past change in health's share of government spending is not published for this country, so the ladder is not checked against the country's past pace."
+    paste0(
+      "Ladder check: the past change in health's share of government spending is not published ",
+      "for this country, so the ladder is not checked against the country's past pace."
+    )
   } else {
     pace_text <- switch(reach_verdict$key,
       own = paste0("within ", sent_name(ISO), "'s own past pace"),
@@ -4804,15 +5189,24 @@ Q10_VALUES <- function(lcu, tag = NULL) {
     paste0(
       "Ladder check: from ", LA$y0, " to ", LA$y1, ", health's share moved ", signed_num(LA$own, 2),
       " points in ", sent_name(ISO),
-      if (is.finite(LA$median)) paste0(" and ", signed_num(LA$median, 2), " at the ", ADJ, " median") else "",
+      if (is.finite(LA$median)) {
+        paste0(" and ", signed_num(LA$median, 2), " at the ", ADJ, " median")
+      } else {
+        ""
+      },
       "; the +1.5-point step is ", pace_text, "."
     )
   }
-  list(values = out, rows = rows, row_labels = row_labels, divisor = divisor, axis = axis_unit, level_labels = level_labels)
+  list(
+    values = out, rows = rows, row_labels = row_labels, divisor = divisor, axis = axis_unit,
+    level_labels = level_labels
+  )
 }
 Q10_MAIN <- Q10_VALUES(LCU_MAIN)
 slide_values[[POS[["q10"]]]] <- Q10_MAIN$values
-knitr::kable(tibble::enframe(slide_values[[POS[["q10"]]]], name = "What the slide prints", value = "Value"))
+knitr::kable(tibble::enframe(
+  slide_values[[POS[["q10"]]]], name = "What the slide prints", value = "Value"
+))
 
 # The figure: the change from the base year in each projection year, split into its three parts,
 # with the level reached after each bar
@@ -4824,7 +5218,8 @@ if (!is.null(Q10_MAIN$rows)) {
     mutate(v = v / Q10_MAIN$divisor, part = factor(part, levels = c("prio", "budget", "growth")))
   bar_ends <- tibble(
     row = factor(Q10_MAIN$row_labels, levels = rev(Q10_MAIN$row_labels)),
-    x = pmax(0, rowSums(pmax(as.matrix(Q10_MAIN$rows[c("growth", "budget", "prio")]), 0))) / Q10_MAIN$divisor,
+    x = pmax(0, rowSums(pmax(as.matrix(Q10_MAIN$rows[c("growth", "budget", "prio")]), 0))) /
+      Q10_MAIN$divisor,
     label = Q10_MAIN$level_labels
   )
   ggplot(bars, aes(v, row, fill = part)) +
@@ -4842,10 +5237,15 @@ if (!is.null(Q10_MAIN$rows)) {
         prio = "Health priority ladder (+0.5, +1 and +1.5 points)"
       )
     ) +
-    scale_x_continuous(labels = scales::label_comma(accuracy = 1), expand = expansion(mult = c(0.02, 0.25))) +
+    scale_x_continuous(
+      labels = scales::label_comma(accuracy = 1), expand = expansion(mult = c(0.02, 0.25))
+    ) +
     labs(
       title = paste0("Change in government health spending per person from ", PROJ$base$year),
-      x = paste0("Change from ", PROJ$base$year, ", ", Q10_MAIN$axis, " per person at ", PROJ$base$year, " prices"),
+      x = paste0(
+        "Change from ", PROJ$base$year, ", ", Q10_MAIN$axis, " per person at ", PROJ$base$year,
+        " prices"
+      ),
       y = NULL
     ) +
     theme_deck()
@@ -4866,7 +5266,9 @@ sig_round <- function(x, digits = 2) signif(x, digits)
 deaths_text <- function(x) {
   a <- abs(x)
   vapply(a, function(v) {
-    if (!is.finite(v)) NA_TXT else if (v < 1) "under 1" else num(if (v >= 10) signif(v, 2) else floor(v + 0.5), 0)
+    if (!is.finite(v)) NA_TXT else if (v < 1) "under 1" else num(
+      if (v >= 10) signif(v, 2) else floor(v + 0.5), 0
+    )
   }, "")
 }
 # a US$ total a year, in words, to two significant figures
@@ -4906,7 +5308,13 @@ usd_chart <- function(x, divisor) {
 }
 # the money of a chart in the local currency: no decimal from 10, one below 10, two below 1
 chart_num <- function(x) {
-  vapply(x, function(v) if (!is.finite(v)) NA_TXT else num(v, ifelse(abs(v) >= 10, 0, ifelse(abs(v) >= 1, 1, 2))), "")
+  vapply(
+    x,
+    function(v) {
+      if (!is.finite(v)) NA_TXT else num(v, ifelse(abs(v) >= 10, 0, ifelse(abs(v) >= 1, 1, 2)))
+    },
+    ""
+  )
 }
 
 Q11_VALUES <- function(lcu, tag = NULL) {
@@ -4918,7 +5326,10 @@ Q11_VALUES <- function(lcu, tag = NULL) {
       "Not available: the fiscal space projection for ", CNAME, " is not available, so the extra ",
       "funding and what it would buy cannot be shown."
     )
-    out["Message"] <- "Both scenarios, Passive and Passive plus the priority ladder, use the government health spending projection from the fiscal space slide."
+    out["Message"] <- paste0(
+      "Both scenarios, Passive and Passive plus the priority ladder, use the government health ",
+      "spending projection from the fiscal space slide."
+    )
     return(list(values = out))
   }
   b_year <- FUND$base$year
@@ -4969,8 +5380,14 @@ Q11_VALUES <- function(lcu, tag = NULL) {
   )
   if (abs(ladder$dg - passive$dg) <= 0.005 * base_ghe) {
     # both scenarios end in the same place
-    total1 <- if (is.finite(passive$extra)) paste0(" (<b>", total_text(passive$extra), "</b>)") else ""
-    both <- paste0("By <b>", horizon_year, "</b>, both scenarios would ", change_of(passive), total1)
+    total1 <- if (is.finite(passive$extra)) {
+      paste0(" (<b>", total_text(passive$extra), "</b>)")
+    } else {
+      ""
+    }
+    both <- paste0(
+      "By <b>", horizon_year, "</b>, both scenarios would ", change_of(passive), total1
+    )
     if (flat) {
       lead <- paste0(
         "By <b>", horizon_year, "</b>, neither scenario changes government health spending per ",
@@ -4979,7 +5396,9 @@ Q11_VALUES <- function(lcu, tag = NULL) {
       )
     } else {
       options <- c(
-        paste0(both, ": health's share of government spending is already high", deaths_part(passive), "."),
+        paste0(
+          both, ": health's share of government spending is already high", deaths_part(passive), "."
+        ),
         paste0(both, deaths_part(passive), "."),
         paste0(both, ".")
       )
@@ -4991,8 +5410,13 @@ Q11_VALUES <- function(lcu, tag = NULL) {
         "By <b>", horizon_year, "</b> (medium-term outlook), the priority ladder ", verb(main),
         total_main, against, deaths_part(main), "."
       ),
-      paste0("By <b>", horizon_year, "</b>, the priority ladder ", verb(main), total_main, against, deaths_part(main), "."),
-      paste0("By <b>", horizon_year, "</b>, the priority ladder ", verb(main), total_main, against, ".")
+      paste0(
+        "By <b>", horizon_year, "</b>, the priority ladder ", verb(main), total_main, against,
+        deaths_part(main), "."
+      ),
+      paste0(
+        "By <b>", horizon_year, "</b>, the priority ladder ", verb(main), total_main, against, "."
+      )
     )
     # the longest variant whose estimated width fits two lines of the answer; in local currency
     # the bold figures keep their regular width and 6% is left for the line break
@@ -5003,9 +5427,18 @@ Q11_VALUES <- function(lcu, tag = NULL) {
     } else {
       who <- "prioritising health"
       fallback <- c(
-        paste0("By <b>", horizon_year, "</b>, ", who, " would ", change_of(main), total_main, against, deaths_part(main), "."),
-        paste0("By <b>", horizon_year, "</b>, ", who, " would ", change_of(main, FALSE), total_main, against, deaths_part(main), "."),
-        paste0("By <b>", horizon_year, "</b>, ", who, " would ", change_of(main), total_main, against, ".")
+        paste0(
+          "By <b>", horizon_year, "</b>, ", who, " would ", change_of(main), total_main, against,
+          deaths_part(main), "."
+        ),
+        paste0(
+          "By <b>", horizon_year, "</b>, ", who, " would ", change_of(main, FALSE), total_main,
+          against, deaths_part(main), "."
+        ),
+        paste0(
+          "By <b>", horizon_year, "</b>, ", who, " would ", change_of(main), total_main, against,
+          "."
+        )
       )
       lead <- fallback[c(which(vapply(fallback, plain_length, 0) <= 192), length(fallback))[1]]
     }
@@ -5022,7 +5455,11 @@ Q11_VALUES <- function(lcu, tag = NULL) {
   } else if (growth_source == "weo") {
     paste0("IMF growth; the budget stays at its ", b_year, " share of GDP")
   } else if (growth_source == "past") {
-    if (budget_source == "weo") "past growth continues; the budget follows the IMF" else "past growth continues; the budget keeps its share of GDP"
+    if (budget_source == "weo") {
+      "past growth continues; the budget follows the IMF"
+    } else {
+      "past growth continues; the budget keeps its share of GDP"
+    }
   } else {
     "no growth series: the economy is held at its base level"
   }
@@ -5034,7 +5471,8 @@ Q11_VALUES <- function(lcu, tag = NULL) {
     step <- steps_at_horizon[i]
     paste0(
       "+", num(step, ifelse(abs(step - round(step)) < 0.05, 0, 1)),
-      if (i == 1) paste0(" point", if (abs(step - 1) < 1e-9) "" else "s") else "", " by ", step_years[i]
+      if (i == 1) paste0(" point", if (abs(step - 1) < 1e-9) "" else "s") else "", " by ",
+      step_years[i]
     )
   }, "")
   assumption2 <- if (length(step_text) > 0) {
@@ -5048,12 +5486,15 @@ Q11_VALUES <- function(lcu, tag = NULL) {
   )
   out["Card 2"] <- paste0(
     "Scenario 2. Passive plus the priority ladder Key lever: health's share of government ",
-    "spending, ", num(share0, 1, suffix = "%"), " in ", b_year, " to ", num(share_end, 1, suffix = "%"),
+    "spending, ", num(share0, 1, suffix = "%"), " in ", b_year, " to ",
+    num(share_end, 1, suffix = "%"),
     " in ", horizon_year, " Assumption: ", assumption2
   )
   # --- the three panels ---
   neg <- any(last_rows$dg < 0)
-  held <- if (lcu) paste0("; ", CUR_NAME, " at ", BASE, " prices (", RATE_TEXT, ")") else paste0(", US$ of ", b_year)
+  held <- if (lcu) paste0("; ", CUR_NAME, " at ", BASE, " prices (", RATE_TEXT, ")") else paste0(
+    ", US$ of ", b_year
+  )
   if (flat) {
     out["No change"] <- paste0(
       "Neither path raises government health spending per person by ", horizon_year,
@@ -5062,7 +5503,9 @@ Q11_VALUES <- function(lcu, tag = NULL) {
       "plan would set its own path."
     )
   } else {
-    big <- max(0, abs(c(last_rows$extra, last_rows$full)[is.finite(c(last_rows$extra, last_rows$full))]))
+    big <- max(
+      0, abs(c(last_rows$extra, last_rows$full)[is.finite(c(last_rows$extra, last_rows$full))])
+    )
     if (lcu) {
       scale <- c(1e12, 1e9, 1e6)
       words <- c("trillion", "billion", "million")
@@ -5082,7 +5525,7 @@ Q11_VALUES <- function(lcu, tag = NULL) {
       {
         missing_what <- c(
           if (is.null(FUND$che)) "health spending from all sources",
-          if (nrow(filter(wpp, iso3 == ISO)) == 0 || !any(is.finite(FUND$rows$deaths))) "projected deaths",
+          if (!FUND$has_population || !any(is.finite(FUND$rows$deaths))) "projected deaths",
           if (is.null(FUND$gdp)) "income per person"
         )
         if (length(missing_what) > 0) paste(missing_what, collapse = ", ") else "projected deaths"
@@ -5091,22 +5534,33 @@ Q11_VALUES <- function(lcu, tag = NULL) {
     )
     panel_values <- list(
       extra = money_label(ordered$extra),
-      averted = ifelse(is.finite(ordered$averted), paste0(ifelse(ordered$averted <= -1, "-", ""), deaths_text(ordered$averted)), NA_TXT),
+      averted = ifelse(
+        is.finite(ordered$averted),
+        paste0(ifelse(ordered$averted <= -1, "-", ""), deaths_text(ordered$averted)), NA_TXT
+      ),
       full = money_label(ordered$full)
     )
-    out["Panel 1 title"] <- paste0("Extra government health spending in ", horizon_year, ", ", unit, " a year")
+    out["Panel 1 title"] <- paste0(
+      "Extra government health spending in ", horizon_year, ", ", unit, " a year"
+    )
     out["Panel 2 title"] <- paste0("Deaths averted in ", horizon_year, ", illustrative")
     out["Panel 3 title"] <- paste0("Economic value of those lives, ", unit, " a year, illustrative")
     for (j in 1:2) {
-      out[paste("Extra spending, scenario", j)] <- paste(panel_values$extra[j], paste("Scenario", j))
+      out[paste("Extra spending, scenario", j)] <- paste(
+        panel_values$extra[j], paste("Scenario", j)
+      )
     }
     if (FUND$health_ready) {
-      for (j in 1:2) out[paste("Deaths averted, scenario", j)] <- paste(panel_values$averted[j], paste("Scenario", j))
+      for (j in 1:2) out[paste("Deaths averted, scenario", j)] <- paste(
+        panel_values$averted[j], paste("Scenario", j)
+      )
     } else {
       out["Deaths averted"] <- why
     }
     if (FUND$value_ready) {
-      for (j in 1:2) out[paste("Value of lives, scenario", j)] <- paste(panel_values$full[j], paste("Scenario", j))
+      for (j in 1:2) out[paste("Value of lives, scenario", j)] <- paste(
+        panel_values$full[j], paste("Scenario", j)
+      )
     } else {
       out["Value of lives"] <- why
     }
@@ -5124,7 +5578,9 @@ Q11_VALUES <- function(lcu, tag = NULL) {
 }
 Q11_MAIN <- Q11_VALUES(LCU_MAIN)
 slide_values[[POS[["q11"]]]] <- Q11_MAIN$values
-knitr::kable(tibble::enframe(slide_values[[POS[["q11"]]]], name = "What the slide prints", value = "Value"))
+knitr::kable(tibble::enframe(
+  slide_values[[POS[["q11"]]]], name = "What the slide prints", value = "Value"
+))
 
 # The figure: the three panels, scenario 1 in grey and scenario 2 in blue
 if (!is.null(Q11_MAIN$ordered)) {
@@ -5138,18 +5594,28 @@ if (!is.null(Q11_MAIN$ordered)) {
     panel = factor(rep(panel_titles, each = 2), levels = panel_titles),
     scenario = rep(c("Scenario 1", "Scenario 2"), 3),
     v = c(o$extra / Q11_MAIN$divisor, o$averted, o$full / Q11_MAIN$divisor),
-    label = c(Q11_MAIN$panel_values$extra, Q11_MAIN$panel_values$averted, Q11_MAIN$panel_values$full)
+    label = c(
+      Q11_MAIN$panel_values$extra, Q11_MAIN$panel_values$averted, Q11_MAIN$panel_values$full
+    )
   ) |>
     filter(is.finite(v))
   ggplot(panel_bars, aes(scenario, v, fill = scenario)) +
     geom_col(width = 0.55) +
     geom_hline(yintercept = 0, colour = "black") +
-    geom_text(aes(label = label, vjust = ifelse(v >= 0, -0.4, 1.4)), fontface = "bold", size = 3.6) +
+    geom_text(
+      aes(label = label, vjust = ifelse(v >= 0, -0.4, 1.4)), fontface = "bold", size = 3.6
+    ) +
     facet_wrap(~panel, scales = "free_y", ncol = 3, labeller = label_wrap_gen(28)) +
-    scale_fill_manual(values = c("Scenario 1" = WB[["grey"]], "Scenario 2" = WB[["teal"]]), guide = "none") +
-    scale_y_continuous(labels = scales::label_comma(accuracy = 1), expand = expansion(mult = c(0.12, 0.15))) +
+    scale_fill_manual(
+      values = c("Scenario 1" = WB[["grey"]], "Scenario 2" = WB[["teal"]]), guide = "none"
+    ) +
+    scale_y_continuous(
+      labels = scales::label_comma(accuracy = 1), expand = expansion(mult = c(0.12, 0.15))
+    ) +
     labs(
-      title = paste0("In ", o$year[1], ", against ", FUND$base$year, " spending per person held constant"),
+      title = paste0(
+        "In ", o$year[1], ", against ", FUND$base$year, " spending per person held constant"
+      ),
       x = NULL, y = NULL
     ) +
     theme_deck(11)
@@ -5165,10 +5631,13 @@ The slide introduces the annex and lists each annex slide with its number, in th
 # slide number; the US$ copies are rows only when the country has local-currency data
 annex_list <- DECK[!is.na(DECK$annex), ]
 annex_labels <- paste0(
-  "Annex ", annex_list$annex, ": ", ifelse(annex_list$use_label, annex_list$label, annex_list$heading)
+  "Annex ", annex_list$annex, ": ",
+  ifelse(annex_list$use_label, annex_list$label, annex_list$heading)
 )
 slide_values[[POS[["divider"]]]] <- c(CNAME, paste(annex_list$pos, annex_labels))
-knitr::kable(tibble::enframe(slide_values[[POS[["divider"]]]], name = "What the slide prints", value = "Value"))
+knitr::kable(tibble::enframe(
+  slide_values[[POS[["divider"]]]], name = "What the slide prints", value = "Value"
+))
 ```
 
 ## Annex A1. Relative gaps in health outcomes and financial protection
@@ -5434,7 +5903,9 @@ We built this copy with the income elasticity slide, in US$ at 2023 prices; a co
 if (LCU_MAIN) {
   F03_ANNEX <- F03_VALUES(FALSE, tag = DECK$annex[DECK$key == "f03-usd"])
   slide_values[[POS[["f03-usd"]]]] <- F03_ANNEX$values
-  knitr::kable(tibble::enframe(slide_values[[POS[["f03-usd"]]]], name = "What the slide prints", value = "Value"))
+  knitr::kable(tibble::enframe(
+    slide_values[[POS[["f03-usd"]]]], name = "What the slide prints", value = "Value"
+  ))
 }
 ```
 
@@ -5445,18 +5916,22 @@ if (LCU_MAIN) {
 if (LCU_MAIN) {
   F04_ANNEX <- F04_VALUES(FALSE, tag = DECK$annex[DECK$key == "f04-usd"])
   slide_values[[POS[["f04-usd"]]]] <- F04_ANNEX$values
-  knitr::kable(tibble::enframe(slide_values[[POS[["f04-usd"]]]], name = "What the slide prints", value = "Value"))
+  knitr::kable(tibble::enframe(
+    slide_values[[POS[["f04-usd"]]]], name = "What the slide prints", value = "Value"
+  ))
 }
 ```
 
 ## Annex A7. Health priority ladder in US dollars
 
 ```{r slide-f05-annex-usd}
-# the same slide in US$ at base-year prices; the steps, the verdicts and the comparators do not change
+# the same slide in US$ at base-year prices; the steps, verdicts and comparators do not change
 if (LCU_MAIN) {
   F05_ANNEX <- F05_VALUES(FALSE, tag = DECK$annex[DECK$key == "f05-usd"])
   slide_values[[POS[["f05-usd"]]]] <- F05_ANNEX$values
-  knitr::kable(tibble::enframe(slide_values[[POS[["f05-usd"]]]], name = "What the slide prints", value = "Value"))
+  knitr::kable(tibble::enframe(
+    slide_values[[POS[["f05-usd"]]]], name = "What the slide prints", value = "Value"
+  ))
 }
 ```
 
@@ -5467,7 +5942,9 @@ if (LCU_MAIN) {
 if (LCU_MAIN) {
   Q10_ANNEX <- Q10_VALUES(FALSE, tag = DECK$annex[DECK$key == "q10-usd"])
   slide_values[[POS[["q10-usd"]]]] <- Q10_ANNEX$values
-  knitr::kable(tibble::enframe(slide_values[[POS[["q10-usd"]]]], name = "What the slide prints", value = "Value"))
+  knitr::kable(tibble::enframe(
+    slide_values[[POS[["q10-usd"]]]], name = "What the slide prints", value = "Value"
+  ))
 }
 ```
 
@@ -5478,7 +5955,9 @@ if (LCU_MAIN) {
 if (LCU_MAIN) {
   Q11_ANNEX <- Q11_VALUES(FALSE, tag = DECK$annex[DECK$key == "q11-usd"])
   slide_values[[POS[["q11-usd"]]]] <- Q11_ANNEX$values
-  knitr::kable(tibble::enframe(slide_values[[POS[["q11-usd"]]]], name = "What the slide prints", value = "Value"))
+  knitr::kable(tibble::enframe(
+    slide_values[[POS[["q11-usd"]]]], name = "What the slide prints", value = "Value"
+  ))
 }
 ```
 
