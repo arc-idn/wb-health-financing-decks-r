@@ -4238,6 +4238,153 @@ if (F03$ready) {
 }
 ```
 
+## How far does the health budget grow if health keeps its share?
+
+How far does the health budget grow if health keeps its share? The slide walks the passive projection year by year, from the base year to 2030, through the identity of the health budget space framework,
+
+DOMGHE / POP = DOMGHE / GGE × GGE / GGR × GGR / GDP × GDP / POP,
+
+where DOMGHE is domestic government health expenditure, POP the population, GGE general government expenditure, GGR general government revenue and GDP gross domestic product. Health's share of government spending (DOMGHE / GGE) is held at its base-year value, which is the passive scenario of the fiscal space slide. GDP per person and government spending as a share of GDP follow the IMF World Economic Outlook paths of that slide; revenue is the base year's (WHO GHED spending plus IMF net lending) moved with the IMF revenue path, so the four columns of the table multiply exactly to the last one. Where revenue cannot be split from spending, the table shows government spending as a share of GDP in place of the two middle columns.
+
+```{r slide-f04-passive-projection}
+F04 <- list(ready = FALSE)
+if (PROJ$ready) {
+  rows <- filter(PROJ$yearly, year <= LAST_YEAR, is.finite(ghe))
+  if (nrow(rows) > 0 && max(rows$year) == LAST_YEAR) {
+    # revenue: the base year's (spending plus IMF net lending) moved with the IMF revenue path;
+    # held when government spending is held
+    split_rev <- if (isTRUE(ID$split)) own_fiscal$rev else NA_real_
+    weo_rev_base <- weo_at("revenue", PROJ$base$year)
+    revenue_at <- function(y) {
+      if (!is.finite(split_rev)) {
+        return(NA_real_)
+      }
+      if (PROJ$budget != "weo") {
+        return(split_rev)
+      }
+      w <- weo_at("revenue", y)
+      ifelse(is.finite(w) & is.finite(weo_rev_base) & weo_rev_base > 0, split_rev * w / weo_rev_base, NA_real_)
+    }
+    F04$rows <- rows |>
+      mutate(
+        rev = revenue_at(year),
+        stance = ifelse(is.finite(rev) & rev > 0, gge_gdp / rev * 100, NA_real_)
+      )
+    F04$split <- all(is.finite(F04$rows$rev) & is.finite(F04$rows$stance))
+    F04$ready <- TRUE
+  }
+}
+
+F04_VALUES <- function(lcu, tag = NULL) {
+  k <- make_kit(lcu)
+  out <- c()
+  if (!is.null(tag)) out["Annex tag"] <- paste("Annex", tag)
+  if (!F04$ready) {
+    out["Lead"] <- "No fiscal space projection is available for this country, so the annual path cannot be shown."
+    out["Message"] <- "Not available: no fiscal space projection to 2030 for this country."
+    return(list(values = out))
+  }
+  d <- F04$rows
+  b_year <- PROJ$base$year
+  a <- d[1, ]
+  z <- d[nrow(d), ]
+  pc <- function(x) num(x, 1, suffix = "%")
+  growth_gdp <- (z$gdp_pc / a$gdp_pc - 1) * 100
+  growth_word <- paste0(ifelse(growth_gdp >= 0, "grows", "falls"), " ", num(abs(growth_gdp), 0), "%")
+  moves <- paste0(
+    "government health spending per person moves from <b>", k$pp(k$conv(a$ghe, b_year)), "</b> in ",
+    a$year, " to <b>", k$pp(k$conv(z$ghe, b_year)), "</b> in ", z$year
+  )
+  revenue_part <- if (!F04$split) {
+    ""
+  } else if (pc(a$rev) == pc(z$rev)) {
+    paste0(", with revenue at about ", pc(a$rev), " of GDP")
+  } else {
+    paste0(", and revenue from ", pc(a$rev), " to ", pc(z$rev), " of GDP")
+  }
+  held <- paste0("With health's share held at <b>", pc(a$share), "</b>, ")
+  out["Lead"] <- strip_tags(first_fit(c(
+    paste0(held, moves, ", as GDP per person ", growth_word, revenue_part, "."),
+    paste0(held, moves, ", as GDP per person ", growth_word, "."),
+    paste0(held, moves, ".")
+  )))
+  out["Heading"] <- "Health budget space framework"
+  out["Equation"] <- if (F04$split) {
+    "DOMGHE POP = DOMGHE GGE × GGE GGR × GGR GDP × GDP POP"
+  } else {
+    "DOMGHE POP = DOMGHE GGE × GGE GDP × GDP POP"
+  }
+  out["Definitions"] <- paste0(
+    "where DOMGHE = domestic government health expenditure; POP = population; GGE = general ",
+    "government expenditure", if (F04$split) "; GGR = general government revenue" else "",
+    "; GDP = gross domestic product."
+  )
+  # the two sentences beside the table
+  ghe_growth <- (z$ghe / a$ghe - 1) * 100
+  revenue_side <- if (!F04$split) {
+    ""
+  } else if (pc(a$rev) == pc(z$rev)) {
+    paste0(", and revenue stays at about ", pc(a$rev), " of GDP")
+  } else {
+    paste0(", and revenue moves from ", pc(a$rev), " to ", pc(z$rev), " of GDP")
+  }
+  out["Side 1"] <- paste0(
+    "GDP per person ", ifelse(growth_gdp >= 0, "grows", "falls"), " ", num(abs(growth_gdp), 0),
+    "% from ", a$year, " to ", z$year, revenue_side, "."
+  )
+  out["Side 2"] <- paste0(
+    "With health's share unchanged, government health spending per person ",
+    ifelse(ghe_growth >= 0, "rises", "falls"), " ", num(abs(ghe_growth), 0),
+    "%; a larger share is the other lever (the health priority ladder)."
+  )
+  # the table: one unit for each of the two money columns
+  gdp_values <- vapply(d$gdp_pc, function(v) k$conv(v, b_year), 0)
+  ghe_values <- vapply(d$ghe, function(v) k$conv(v, b_year), 0)
+  ax_gdp <- k$axis(max(gdp_values))
+  ax_ghe <- k$axis(max(ghe_values))
+  cell_money <- function(v, div, exact = FALSE) {
+    x <- v / div
+    if (div > 1) {
+      num_by(x, ifelse(x >= 100, 0, ifelse(x >= 10, 1, 2)))
+    } else if (exact) {
+      num(floor(x + 0.5), 0)
+    } else {
+      k$bare(x)
+    }
+  }
+  table_cells <- tibble(
+    Year = as.character(d$year),
+    `Health, % of government spending` = num(d$share, 1)
+  )
+  if (F04$split) {
+    table_cells$`Spending, % of revenue` <- num(d$stance, 1)
+    table_cells$`Revenue, % of GDP` <- num(d$rev, 1)
+  } else {
+    table_cells$`Government spending, % of GDP` <- num(d$gge_gdp, 1)
+  }
+  gdp_head <- paste0("GDP per person, ", ax_gdp$label)
+  ghe_head <- paste0("Government health spending per person, ", ax_ghe$label)
+  table_cells[[gdp_head]] <- vapply(gdp_values, cell_money, "", div = ax_gdp$div, exact = TRUE)
+  table_cells[[ghe_head]] <- vapply(ghe_values, cell_money, "", div = ax_ghe$div)
+  out["Table heads"] <- paste(names(table_cells), collapse = " ")
+  for (i in seq_len(nrow(table_cells))) {
+    out[paste("Row", table_cells$Year[i])] <- paste(unlist(table_cells[i, ]), collapse = " ")
+  }
+  out["Note"] <- paste0(
+    a$year, ": WHO GHED", if (F04$split) " and IMF net lending" else "",
+    "; later years: IMF World Economic Outlook paths applied to ", a$year, ", health's share held. ",
+    if (k$lcu) k$note else "US$ at base-year prices", ".",
+    if (!HAS_LCU) paste0(" ", FALLBACK_NOTE) else ""
+  )
+  list(values = out, table = table_cells)
+}
+F04_MAIN <- F04_VALUES(LCU_MAIN)
+slide_values[[POS[["f04"]]]] <- F04_MAIN$values
+knitr::kable(tibble::enframe(slide_values[[POS[["f04"]]]], name = "What the slide prints", value = "Value"))
+# The slide's table: every year from the base year to 2030
+if (!is.null(F04_MAIN$table)) knitr::kable(F04_MAIN$table, align = "lrrrrr")
+```
+
 ## 14. How much additional fiscal space could be mobilised?
 
 Projected changes in government health expenditure per person from `r if (PROJ$ready) PROJ$base$year else "the base year"` are expressed in `r CUR_NAME` at constant 2023 prices. Contributions are attributed to economic growth, the overall size of government expenditure, and changes in the health budget share. The passive scenario holds health prioritisation constant while incorporating projected macro-fiscal trends. The illustrative scenario increases the health budget share by one percentage point annually beginning in 2027, subject to the specified ceiling. This increment is a scenario assumption, not an assessment of political or fiscal feasibility. Peer benchmarks are fixed at the base year; actual peer spending may also grow over the projection period.
@@ -5211,6 +5358,17 @@ if (LCU_MAIN) {
   F03_ANNEX <- F03_VALUES(FALSE, tag = DECK$annex[DECK$key == "f03-usd"])
   slide_values[[POS[["f03-usd"]]]] <- F03_ANNEX$values
   knitr::kable(tibble::enframe(slide_values[[POS[["f03-usd"]]]], name = "What the slide prints", value = "Value"))
+}
+```
+
+## Annex A6. Passive projection in US dollars
+
+```{r slide-f04-annex-usd}
+# the same table in US$ at base-year prices
+if (LCU_MAIN) {
+  F04_ANNEX <- F04_VALUES(FALSE, tag = DECK$annex[DECK$key == "f04-usd"])
+  slide_values[[POS[["f04-usd"]]]] <- F04_ANNEX$values
+  knitr::kable(tibble::enframe(slide_values[[POS[["f04-usd"]]]], name = "What the slide prints", value = "Value"))
 }
 ```
 
