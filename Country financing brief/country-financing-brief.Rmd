@@ -2390,6 +2390,9 @@ cap_first <- function(x) paste0(toupper(substr(x, 1, 1)), substring(x, 2))
 # from the stored value; no calculation or threshold test reads a printed number. No standard
 # function applies this rule, so we keep it once.
 pct_dec <- function(x, dec = 1) {
+  if (length(x) == 0) {
+    return(numeric(0))
+  }
   a <- abs(x)
   rule <- ifelse(a == 0, 0, ifelse(a >= 9.95, 0, ifelse(a >= 0.995, 1, pmax(1, 1 - floor(log10(a))))))
   d <- pmin(dec, rule)
@@ -2397,6 +2400,9 @@ pct_dec <- function(x, dec = 1) {
 }
 # a number with the decimals of pct_dec(), and a percentage sign when asked for
 pct_num <- function(x, dec = 1, suffix = "") {
+  if (length(x) == 0) {
+    return(character(0))
+  }
   mapply(function(v, d) num(v, d, suffix = suffix), x, pct_dec(x, dec), USE.NAMES = FALSE)
 }
 pct_txt <- function(x, dec = 1) pct_num(x, dec, suffix = "%")
@@ -7302,8 +7308,8 @@ for (version in versions) {
       charted$id == "uhc" ~ "",
       TRUE ~ paste0(" ", sub(" live births", "", charted$per))
     )
-    value <- paste0(num(charted$value, charted$dec), unit_text)
-    typical <- paste0(num(charted$expected, charted$dec), if (charted$pct) "%" else "")
+    value <- paste0(pct_num(charted$value, charted$dec), unit_text)
+    typical <- paste0(pct_num(charted$expected, charted$dec), if (charted$pct) "%" else "")
     against <- if (identical(charted$verdict, "close")) {
       paste0("close to the ", typical, " typical")
     } else {
@@ -7942,7 +7948,7 @@ oc_gap_words <- function(spec, component) {
     }
   }
 }
-oc_fmt <- function(spec, x) paste0(num(x, spec$dec), if (spec$pct) "%" else "")
+oc_fmt <- function(spec, x) paste0(pct_num(x, spec$dec), if (spec$pct) "%" else "")
 OC_VERDICT_WORDS <- c(
   better = "better than typical", worse = "worse than typical", close = "close to typical"
 )
@@ -8213,7 +8219,7 @@ tax_row <- filter(
 if (nrow(tax_row) == 1 && is.finite(tax_row$median)) f02_group_tax <- tax_row$median
 f02_ready <- nrow(f02_points) >= 20
 
-f02_pct <- function(x, digits = 1) num(x, digits, suffix = "%")
+f02_pct <- function(x, digits = 1) pct_txt(x, digits)
 out <- c(Title = "Does tax revenue reach the 15% of GDP threshold?")
 if (!f02_ready) {
   out["Lead"] <- paste(
