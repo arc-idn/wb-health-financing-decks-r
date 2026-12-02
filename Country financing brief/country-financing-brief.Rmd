@@ -4356,6 +4356,142 @@ knitr::kable(tibble::enframe(slide_values[[SLOT[["q01"]]]], name = "What the sli
 if (!is.null(SLIDE5$main$plot)) print(SLIDE5$main$plot)
 ```
 
+## Annex A16. Does tax revenue reach the 15% of GDP threshold?
+
+*Does tax revenue reach 15% of GDP, the level identified for countries moving from low to middle income, and how does the government share of health spending differ above and below it?*
+
+The slide sets every country's tax revenue as a share of GDP (central government, World Development Indicators) against the government share of its current health spending, each country at its latest year with both values in the five years to the base year of the decomposition. A gold line marks the threshold of 15% of GDP identified by Choudhary, Ruch and Skrok (2024). The side text compares the median government share of the countries at or above the threshold with the median of those below it; the comparison is an association across countries, not an effect. A country with no tax revenue in the five years is named in the lead, and the comparison across countries stands without it. The slide has no money and so no US dollar copy.
+
+```{r slide-40-tax-threshold}
+F02_THRESHOLD <- 15 # tax revenue, % of GDP (Choudhary, Ruch and Skrok, 2024)
+F02_WINDOW <- 5 # years back from the base year in which a country's latest pair is taken
+f02_year <- if (isTRUE(ID$ready)) ID$year else MAX_YEAR
+
+# every country at its latest year with both tax revenue and the government share of current
+# health spending in the five years to the base year
+f02_points <- fin_wide |>
+  filter(year <= f02_year, year > f02_year - F02_WINDOW, is.finite(tax_gdp), is.finite(gghed_che), tax_gdp > 0) |>
+  group_by(iso3) |>
+  slice_max(year, n = 1) |>
+  ungroup() |>
+  transmute(iso3, x = tax_gdp, y = gghed_che, year, member = iso3 %in% INC_MEMBERS)
+f02_own <- f02_points[f02_points$iso3 == ISO, ]
+f02_above <- filter(f02_points, x >= F02_THRESHOLD)
+f02_below <- filter(f02_points, x < F02_THRESHOLD)
+f02_median_above <- if (nrow(f02_above) > 0) median(f02_above$y) else NA_real_
+f02_median_below <- if (nrow(f02_below) > 0) median(f02_below$y) else NA_real_
+# the income group's median tax revenue in the country's year, where the publication rule allows it
+f02_group_tax <- NA_real_
+tax_row <- filter(inc_stats, code == "tax_gdp", year == (if (nrow(f02_own) == 1) f02_own$year else f02_year), !suppressed)
+if (nrow(tax_row) == 1 && is.finite(tax_row$median)) f02_group_tax <- tax_row$median
+f02_ready <- nrow(f02_points) >= 20
+
+f02_pct <- function(x, digits = 1) num(x, digits, suffix = "%")
+out <- c(Title = "Does tax revenue reach the 15% of GDP threshold?")
+if (!f02_ready) {
+  out["Lead"] <- "Too few countries publish tax revenue and government health spending shares for comparison."
+  out["Message"] <- "Not available."
+} else {
+  typical <- if (is.finite(f02_median_above) && is.finite(f02_median_below)) {
+    paste0(
+      "where tax revenue reaches ", F02_THRESHOLD, "%, government typically pays <b>", f02_pct(f02_median_above, 0),
+      "</b> of current health spending, against <b>", f02_pct(f02_median_below, 0), "</b> below the threshold"
+    )
+  } else {
+    ""
+  }
+  if (nrow(f02_own) == 0) {
+    shorter <- sub(" of current health spending", " of health spending", typical, fixed = TRUE)
+    wordings <- c(
+      paste0("Tax revenue for ", fx_sent(ISO), " is unavailable in the five years to ", f02_year, "; across countries, ", typical, "."),
+      paste0("Tax revenue for ", fx_sent(ISO), " is unavailable in the five years to ", f02_year, "; across countries, ", shorter, "."),
+      paste0("No tax revenue for ", fx_sent(ISO), " in the five years to ", f02_year, "; ", shorter, ".")
+    )
+    lead <- Find(lead_fits_two, wordings) %||% wordings[3]
+  } else {
+    gap <- f02_own$x - F02_THRESHOLD
+    position <- if (abs(gap) < 0.05) {
+      "at the threshold"
+    } else if (gap < 0) {
+      paste0(num(-gap, 1), " points below the ", F02_THRESHOLD, "% threshold")
+    } else {
+      paste0(num(gap, 1), " points above the ", F02_THRESHOLD, "% threshold")
+    }
+    wordings <- c(
+      paste0("Tax revenue was <b>", f02_pct(f02_own$x), "</b> of GDP in ", f02_own$year, ", ", position, "; ", typical, "."),
+      paste0(
+        "Tax revenue was <b>", f02_pct(f02_own$x), "</b> of GDP in ", f02_own$year, ", ", position, "; above ", F02_THRESHOLD,
+        "%, government typically pays <b>", f02_pct(f02_median_above, 0), "</b> of health spending; below the threshold, government typically pays <b>",
+        f02_pct(f02_median_below, 0), "</b>."
+      )
+    )
+    lead <- Find(lead_fits_two, wordings) %||% wordings[2]
+  }
+  out["Lead"] <- gsub("<[^>]+>", "", lead)
+  out["Left heading"] <- "Tax revenue and the government share of health spending"
+  out["Threshold label"] <- paste0(F02_THRESHOLD, "% of GDP")
+  out["Left note"] <- paste0(
+    "Each dot is a country, latest year ", f02_year - F02_WINDOW + 1, " to ", f02_year, "; darker dots are ", ADJ,
+    " countries. Tax revenue: central government."
+  )
+  out["Box title"] <- paste0("A threshold of ", F02_THRESHOLD, "% of GDP")
+  out["Box text"] <- paste0(
+    "Tax revenue of ", F02_THRESHOLD, "% of GDP is identified as a threshold for countries moving from low to middle income (Choudhary, Ruch and Skrok 2024)."
+  )
+  if (is.finite(f02_median_above)) {
+    out["Sentence, comparison"] <- paste0(
+      "Across ", nrow(f02_points), " countries, government pays a median ", f02_pct(f02_median_above, 0),
+      " of current health spending where tax revenue is at least ", F02_THRESHOLD, "% of GDP, and ",
+      f02_pct(f02_median_below, 0), " where tax revenue is lower."
+    )
+  }
+  if (nrow(f02_own) == 1) {
+    out["Sentence, country"] <- paste0(
+      "In ", fx_sent(ISO), ", government paid ", f02_pct(f02_own$y, 0), " of current health spending in ", f02_own$year,
+      if (is.finite(f02_group_tax)) {
+        paste0(", with tax revenue of ", f02_pct(f02_own$x), " of GDP against ", AN_ADJ, " ", ADJ, " median of ", f02_pct(f02_group_tax))
+      } else {
+        ""
+      },
+      "."
+    )
+  }
+  out["Source"] <- "World Bank World Development Indicators: tax revenue, % of GDP (central government); WHO Global Health Expenditure Database (2025 update); Choudhary, Ruch and Skrok (2024). World Bank income groups."
+}
+slide_values[[SLOT[["f02"]]]] <- out
+knitr::kable(tibble::enframe(slide_values[[SLOT[["f02"]]]], name = "What the slide prints", value = "Value"))
+
+# The figure: tax revenue against the government share of current health spending, the
+# threshold in gold, the country's group darker and the country marked
+if (f02_ready) {
+  x_sorted <- sort(f02_points$x)
+  x_max <- max(x_sorted[floor((length(x_sorted) - 1) * 0.98 + 0.5) + 1], f02_own$x, F02_THRESHOLD + 5, na.rm = TRUE)
+  p <- ggplot(filter(f02_points, x <= x_max, iso3 != ISO), aes(x, y, colour = member)) +
+    geom_point(size = 2) +
+    scale_colour_manual(values = c(`TRUE` = WB[["muted"]], `FALSE` = WB[["faint"]]), guide = "none") +
+    geom_vline(xintercept = F02_THRESHOLD, colour = WB[["gold"]], linetype = "dashed", linewidth = 0.8) +
+    annotate("text", x = F02_THRESHOLD + 0.4, y = 98, label = out[["Threshold label"]], hjust = 0, family = "Open Sans", colour = WB[["gold"]], size = 3.5) +
+    scale_x_continuous(limits = c(0, x_max)) +
+    scale_y_continuous(limits = c(0, 100)) +
+    labs(
+      title = "Tax revenue and the government share of health spending",
+      subtitle = paste0("Darker dots: ", ADJ, " countries; gold line: ", F02_THRESHOLD, "% of GDP"),
+      x = "Tax revenue, % of GDP", y = "Government, % of health spending"
+    ) +
+    theme_deck()
+  if (nrow(f02_own) == 1) {
+    p <- p +
+      geom_point(data = f02_own, colour = WB[["teal"]], size = 4.5) +
+      geom_text_repel(
+        data = mutate(f02_own, label = fx_name(ISO)), mapping = aes(x, y, label = label), family = "Open Sans",
+        fontface = "bold", size = 3.4, colour = WB[["dark"]], box.padding = 0.6, min.segment.length = 0, seed = 1,
+        inherit.aes = FALSE
+      )
+  }
+  print(p)
+}
+```
+
 ## 12. How does financial protection compare with public spending?
 
 Financial hardship from healthcare payments is compared with government health expenditure per person at the time of each country’s most recent survey, using constant 2023 PPP international dollars and the revised 2025 SDG 3.8.2 definition where available. The fitted relationship indicates the hardship typically observed at comparable spending levels. `r if (is.finite(PROT_PPP$country$year)) paste0("For ", SHORT, " the latest survey is from ", PROT_PPP$country$year, ".") else paste0(SHORT, " has no survey of financial hardship in global data.")` Lower hardship relative to the benchmark is favourable, but may also reflect unmet healthcare needs rather than effective financial protection. Income-group medians combine the latest available surveys of member countries and therefore do not necessarily represent the same year.
