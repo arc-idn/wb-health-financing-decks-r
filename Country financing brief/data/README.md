@@ -8,8 +8,8 @@ The files were converted on 20 November 2026 from the site's data as of 17 Novem
 below are those of the sources. The two scripts that produced them are in `../data-raw/`; the Rmd does not
 need them. `convert_site_data.R` only reshapes: it reads the deck's published data files (listed below with their
 sha256, first 16 characters, as of 20 November 2026; the files themselves are not in this folder) and writes
-every value as published. `build_reference.R` builds `reference_slides.rds`, the text of all 23 slides for the 15
-reference countries, from the deck's own HTML export of 20 November 2026; the Rmd's last chunk checks its numbers
+every value as published. `build_reference.R` builds `reference_slides.rds`, the text of all 40 slides for the 15
+reference countries, from the deck's own HTML export of 2 December 2026; the Rmd's last chunk checks its numbers
 against that text.
 
 | Site data file read by `convert_site_data.R` | sha256 |
@@ -26,6 +26,7 @@ against that text.
 | `country-profile/data/v2/funding.json` | `6ebbf6811afa8d75` |
 | `country-profile/data/v2/services.json` | `aac8b83708c67443` |
 | `country-profile/data/v3/lcu.json` | `84f164357d6af08e` |
+| `country-profile/data/v3/hardship_parts.json` | `dad2f22b6559a23e` |
 | `country-profile/assets/images/cover/credits.json` | `e824ae06ae2301e5` |
 | `health-payment/data/cofog-countries/*.json` (195 files) | `272e3de38e13cbd4` (sha256 of the sorted list of file checksums) |
 | `health-payment/countries/*/record.json` (195 files) | `94b804142c38b73e` (sha256 of the sorted list of file checksums) |
@@ -34,7 +35,7 @@ against that text.
 | File | Rows x columns | Source | Retrieved or built |
 |---|---|---|---|
 | `countries.rds` | 195 x 6 | WHO Global Health Expenditure Database (GHED), 2025 update: country names; World Bank income groups (2023 classification as published by GHED) and regions; WHO regions. Rows are in the deck's own order (names sorted in English). | GHED file of 28 May 2026 |
-| `group_labels.rds` | 12 x 4 | Labels and adjectives of the World Bank income groups and region names, as the site prints them. | 9 August 2026 (site build) |
+| `group_labels.rds` | 18 x 4 | Labels and adjectives of the World Bank income groups and region names, and the labels of the six WHO regions (`who_region`, used where a World Bank region has fewer than eight countries), as the site prints them. | 9 August 2026 (site build) |
 | `ghed_financing.rds` | 157,179 x 4 | WHO GHED 2025 update, and World Bank World Development Indicators for the series GHED does not carry: one row per country, indicator code and year with a published value, 2000 to 2024. Codes used by the Rmd: `che_pc_usd`, `che_usd2023_pc`, `che_ppp_pc`, `che_gdp`, `gdp_pc_usd`, `gge_gdp`, `gghed_gge`, `gghed_che`, `gghed_pc_usd`, `gghed_ppp_pc`, `gghed_gdp`, `oops_che`, `ext_che`, `pvtd_che`, `other_pvtd_che`, `cfa_che`, `chi_che`, `vfa_che`, `cat10_oop`, `pop` (thousands). | GHED file of 28 May 2026; site build 9 August 2026 |
 | `ghed_indicators.rds` | 41 x 4 | Codebook of the financing codes (title, unit, source), from the site's indicator registry. Not read by the Rmd. | 9 August 2026 |
 | `ghed_group_stats.rds` | 11,700 x 10 | The site's precomputed group statistics of the GHED series: median, first and third quartile (type 7), countries reporting and members, and `suppressed` where fewer than 8 countries or under 70% of members report. Groupings: world, income group, World Bank region. | 9 August 2026 |
@@ -54,7 +55,9 @@ against that text.
 | `payment_arrangements.rds` | 708 x 9 | The provider payment arrangements of those records and compilations: level of care, role, payment method, provider, status. | as above |
 | `payment_methods.rds` | 12 x 2 | Payment method names from the site's payment-method registry (WHO, Analytical guide to assess a mixed provider payment system, 2019). | 14 August 2026 |
 | `cover_credits.rds` | 195 x 3 | Photographer and licence of each cover photograph (Wikimedia Commons). | site file |
-| `reference_slides.rds` | 330 x 5 | The deck's own text for the check at the end of the Rmd: for PHL, IDN, KHM, NGA, GHA, EGY, ETH, KEN, ZAF, MAR, SLE, SEN, CIV, BGD and LAO, each slide's heading, its visible text (speaker notes left out) and, kept apart, its axis tick labels. Taken from the deck's HTML export (live master 34c1366a, default year 2023). | 20 November 2026 |
+| `hardship_parts.rds` | 1,079 x 5 | WHO Global Health Observatory, financial hardship (SDG 3.8.2, 2025 definition) and its two published parts, one row per country and survey year: the total share of people in hardship, impoverishing spending and large spending (spending above 40% of the budget left after basic needs), % of people. A part WHO does not publish for a survey stays missing (23 rows); 1,056 country-years carry both parts and add up to the total within 0.05 points. | retrieved 24 November 2026 (WHO file of 19 November 2025) |
+| `sdg_targets.rds` | 4 x 7 | The four SDG health targets for 2030 that the site's outcome data hold, as the site states them: under-five mortality at most 25 and neonatal mortality at most 12 per 1,000 live births (`absolute`), maternal mortality below 70 per 100,000 live births (`reference`, a global benchmark) and premature NCD mortality one-third below its 2015 level (`relative`, baseline 2015, factor 2/3). | site outcomes file of 3 October 2026 |
+| `reference_slides.rds` | 600 x 5 | The deck's own text for the check at the end of the Rmd: for PHL, IDN, KHM, NGA, GHA, EGY, ETH, KEN, ZAF, MAR, SLE, SEN, CIV, BGD and LAO, each slide's heading, its visible text (speaker notes left out) and, kept apart, its axis tick labels. Taken from the deck's HTML export (the 40-slide deck, code commit f241f6f2, default year 2023); the footer's classification line is stripped by the Rmd. | 2 December 2026 |
 
 ## Fonts
 

@@ -2038,6 +2038,7 @@ fx_sent <- function(iso) {
 # estimate of the helper chunk above (lead_width), as one test
 lead_fits_two <- function(html) lead_width(html) <= LEAD_LIMIT
 # the first value, or the second when the first is NULL (the operator that R 4.4 adds to base R)
+# nolint next: object_name_linter.
 assign("%||%", function(a, b) if (is.null(a)) b else a)
 
 # The deck's short name in running text (Lao PDR, DR Congo): the sentence-name list, else the
@@ -2111,6 +2112,7 @@ AG_SURVEY_FROM <- 2000 # survey measures: each country's latest survey since 200
 AG_LAG <- 3 # annual series: a member's latest value up to three years before the country's
 AG_SPAN <- 10 # the trend runs over about ten years
 
+# nolint start: object_usage_linter. (dplyr reads columns by name in these functions)
 # One series for every country: country, year and value, from 1990 to the reference year.
 # The IMF series count as actual only up to the year the IMF marks as the last actual one.
 ag_series <- function(src, indicator) {
@@ -2151,6 +2153,8 @@ ag_latest <- function(series, members, from, to) {
     ungroup()
   found$value[match(members, found$iso3)]
 }
+
+# nolint end
 
 # The two peer groups: the income group and the World Bank region, each with the country
 # included. A region with fewer than eight countries (South Asia, North America) or none is
@@ -2195,6 +2199,7 @@ ag_light <- function(value, median_value, dir, floor = 0) {
   }
 }
 
+# nolint start: object_usage_linter. (dplyr reads columns by name)
 # the yearly change: compound % a year, or points a year for the fiscal balance. A survey
 # measure starts from its latest earlier survey three to fifteen years before; other series
 # from ten years before, else the first value five to ten years before.
@@ -2227,6 +2232,9 @@ ag_trend <- function(series, end_year, survey, kind) {
   ((end$value / start$value)^(1 / years) - 1) * 100
 }
 
+# nolint end
+
+# nolint start: object_usage_linter. (dplyr reads columns by name)
 # the rows of the slide, one per indicator
 ag_rows <- lapply(seq_len(nrow(AG)), function(i) {
   spec <- AG[i, ]
@@ -2255,6 +2263,8 @@ ag_rows <- lapply(seq_len(nrow(AG)), function(i) {
     light_income = ag_light(value, income$value, spec$dir, spec$floor)
   )
 })
+
+# nolint end
 
 # A value as the table prints it: a whole number below 10 gets one decimal, as does any value
 # the indicator prints with one
@@ -2374,6 +2384,7 @@ SDG_FROM <- 2015 # the recent pace is measured from the SDG baseline year
 SDG_MIN_SPAN <- 5 # a latest year less than five years after 2015 uses the ten years before it
 SDG_STATUS <- c(met = "Target met", on = "On track", off = "Off track", na = "Not available")
 
+# nolint start: object_usage_linter. (dplyr reads columns by name)
 # One target for the country: the latest value, the target, the recent change a year, the change
 # a year needed to reach the target, the value in 2030 at the recent pace, and the status.
 # The change a year is compound: (latest / earlier) to the power 1 / years, less 1.
@@ -2433,6 +2444,8 @@ sdg_assess <- function(spec, target) {
   if (out$status == "na") out$why <- "too few years to measure the recent change"
   out
 }
+# nolint end
+
 sdg_rows <- lapply(seq_len(nrow(SDG_ROWS)), function(i) {
   sdg_assess(SDG_ROWS[i, ], filter(sdg_targets, id == SDG_ROWS$id[i]))
 })
@@ -2566,9 +2579,8 @@ show_values(SLOT[["o05"]])
 
 # The figure: one panel per target with the estimates from 2010, the path to 2030 at the recent
 # pace (dashed) and the target (gold)
-sdg_lines <- bind_rows(lapply(Filter(
-  function(r) !is.null(r$last) && is.finite(r$target), sdg_rows
-), function(r) {
+sdg_drawn <- Filter(function(r) !is.null(r$last) && is.finite(r$target), sdg_rows)
+sdg_lines <- bind_rows(lapply(sdg_drawn, function(r) {
   x0 <- min(2010, if (!is.null(r$first)) r$first$year else 2010)
   observed <- outc |>
     filter(
@@ -2585,9 +2597,7 @@ sdg_lines <- bind_rows(lapply(Filter(
   }
   bind_rows(observed, path)
 }))
-sdg_targets_line <- bind_rows(lapply(Filter(
-  function(r) !is.null(r$last) && is.finite(r$target), sdg_rows
-), function(r) {
+sdg_targets_line <- bind_rows(lapply(sdg_drawn, function(r) {
   tibble(panel = r$spec$name, target = r$target)
 }))
 if (nrow(sdg_lines) > 0) {
@@ -3018,9 +3028,11 @@ if (!f01_ready) {
   f01_lead <- paste0(
     "No revenue split is available for ", fx_sent(ISO), "; health took ", f01_pct(f01_share),
     " of government spending in ", f01_year,
-    if (is.finite(
-      f01_share_med
-    )) paste0(", against ", AN_ADJ, " ", ADJ, " median of ", f01_pct(f01_share_med)) else "",
+    if (is.finite(f01_share_med)) {
+      paste0(", against ", AN_ADJ, " ", ADJ, " median of ", f01_pct(f01_share_med))
+    } else {
+      ""
+    },
     "."
   )
 } else if (is.null(f01_where)) {
@@ -3054,12 +3066,12 @@ if (f01_ready) {
     if (is.finite(f01_share)) tibble(label = fx_name(ISO), value = f01_share, kind = "Country"),
     tibble(label = fx_name(f01_named), value = vapply(f01_named, f01_share_of, 0), kind = "Peer") |>
       filter(is.finite(value)),
-    if (is.finite(
-      f01_share_med
-    )) tibble(label = "Income-group median", value = f01_share_med, kind = "Median"),
-    if (is.finite(
-      f01_share_reg
-    )) tibble(label = "Region median", value = f01_share_reg, kind = "Median")
+    if (is.finite(f01_share_med)) {
+      tibble(label = "Income-group median", value = f01_share_med, kind = "Median")
+    },
+    if (is.finite(f01_share_reg)) {
+      tibble(label = "Region median", value = f01_share_reg, kind = "Median")
+    }
   ) |>
     arrange(desc(value))
 }
@@ -3085,9 +3097,11 @@ if (!f01_ready) {
       ""
     },
     ". Revenue = government spending (WHO) plus net lending (IMF).",
-    if (nrow(
-      f01_own
-    ) == 0) paste0(" Revenue cannot be split from spending for ", fx_sent(ISO), ".") else ""
+    if (nrow(f01_own) == 0) {
+      paste0(" Revenue cannot be split from spending for ", fx_sent(ISO), ".")
+    } else {
+      ""
+    }
   )
   out["Right heading"] <- paste0("Health, % of government spending, ", f01_year)
   for (i in seq_len(nrow(f01_rows))) {
@@ -3111,17 +3125,14 @@ show_values(SLOT[["f01"]])
 if (f01_ready && nrow(f01_points) > 0) {
   named_points <- filter(f01_points, iso3 %in% f01_named)
   keep <- bind_rows(f01_own, named_points)
-  x_top <- max(
-    sort(f01_points$x)[floor((nrow(f01_points) - 1) * 0.96 + 0.5) + 1], keep$x, f01_med$x, 0,
-    na.rm = TRUE
-  ) * 1.04
+  # the axes reach the 96th percentile of revenue and the 3rd to 97th percentiles of the
+  # stance, as the deck draws them, and always the country, the named peers and the medians
+  x_sorted <- sort(f01_points$x)
   y_sorted <- sort(f01_points$y)
-  y_low <- min(
-    y_sorted[floor((nrow(f01_points) - 1) * 0.03 + 0.5) + 1], keep$y, f01_med$y, na.rm = TRUE
-  ) - 4
-  y_high <- max(
-    y_sorted[floor((nrow(f01_points) - 1) * 0.97 + 0.5) + 1], keep$y, f01_med$y, 0, na.rm = TRUE
-  ) + 4
+  at_share <- function(sorted, share) sorted[floor((length(sorted) - 1) * share + 0.5) + 1]
+  x_top <- max(at_share(x_sorted, 0.96), keep$x, f01_med$x, 0, na.rm = TRUE) * 1.04
+  y_low <- min(at_share(y_sorted, 0.03), keep$y, f01_med$y, na.rm = TRUE) - 4
+  y_high <- max(at_share(y_sorted, 0.97), keep$y, f01_med$y, 0, na.rm = TRUE) + 4
   labelled <- bind_rows(
     mutate(f01_own, label = fx_name(ISO), face = "bold"),
     mutate(named_points, label = fx_name(iso3), face = "plain")
@@ -3141,12 +3152,12 @@ if (f01_ready && nrow(f01_points) > 0) {
       x = paste0("Revenue, % of GDP, ", f01_year), y = "Spending, % of revenue"
     ) +
     theme_deck()
-  if (is.finite(
-    f01_med$x
-  )) p <- p + geom_vline(xintercept = f01_med$x, linetype = "dashed", colour = WB[["muted"]])
-  if (is.finite(
-    f01_med$y
-  )) p <- p + geom_hline(yintercept = f01_med$y, linetype = "dashed", colour = WB[["muted"]])
+  if (is.finite(f01_med$x)) {
+    p <- p + geom_vline(xintercept = f01_med$x, linetype = "dashed", colour = WB[["muted"]])
+  }
+  if (is.finite(f01_med$y)) {
+    p <- p + geom_hline(yintercept = f01_med$y, linetype = "dashed", colour = WB[["muted"]])
+  }
   print(p)
 }
 if (nrow(f01_rows) > 0) {
@@ -3550,13 +3561,8 @@ if (is.finite(f06_base)) {
   weo_c <- filter(imf_weo, iso3 == ISO)
   weo_at <- function(column, year) weo_c[[column]][match(year, weo_c$year)]
   full_series <- function(column) {
-    nrow(
-      weo_c
-    ) > 0 && all(
-      is.finite(
-        weo_at(column, c(f06_base, horizon_years))
-      ) & weo_at(column, c(f06_base, horizon_years)) > 0
-    )
+    values <- weo_at(column, c(f06_base, horizon_years))
+    nrow(weo_c) > 0 && all(is.finite(values) & values > 0)
   }
   past_growth <- if (is.null(TR$dec)) NA_real_ else TR$dec[["income"]]
   growth_source <- if (full_series("gdp_pc_real")) {
@@ -3575,9 +3581,11 @@ if (is.finite(f06_base)) {
         past = exp(past_growth / 100 * (year - f06_base)),
         none = 1
       ),
-      e = if (budget_source == "weo") ID$gge_gdp * weo_at(
-        "expenditure", year
-      ) / weo_at("expenditure", f06_base) else ID$gge_gdp,
+      e = if (budget_source == "weo") {
+        ID$gge_gdp * weo_at("expenditure", year) / weo_at("expenditure", f06_base)
+      } else {
+        ID$gge_gdp
+      },
       weo_ok = (growth_source != "weo" || is.finite(weo_at("gdp_pc_real", year))) &&
         (budget_source != "weo" || is.finite(weo_at("expenditure", year))),
       ok = is.finite(g) && is.finite(e) && g > 0 && e > 0 && weo_ok,
@@ -4277,9 +4285,8 @@ p03_median <- function(group) {
 }
 p03_region <- p03_median(AG_REGION)
 p03_income <- p03_median(AG_INCOME)
-p03_better <- if (!is.null(
-  p03_own
-)) filter(p03_peers, x > p03_own$x, y < p03_own$y) else p03_peers[0, ]
+p03_better <- p03_peers[0, ]
+if (!is.null(p03_own)) p03_better <- filter(p03_peers, x > p03_own$x, y < p03_own$y)
 p03_uhc_latest <- outc |>
   filter(iso3 == ISO, id == "uhc", is.finite(value), year >= P03_FROM, year <= MAX_YEAR) |>
   slice_max(year, n = 1)
@@ -4301,12 +4308,14 @@ if (is.null(p03_own)) {
   } else {
     paste0(
       "No household survey of financial hardship is published for ", SENT,
-      if (nrow(
-        p03_uhc_latest
-      ) > 0) paste0(
-        "; the UHC service coverage index was <b>", p03_n0(p03_uhc_latest$value), "</b> in ",
-        p03_uhc_latest$year
-      ) else "",
+      if (nrow(p03_uhc_latest) > 0) {
+        paste0(
+          "; the UHC service coverage index was <b>", p03_n0(p03_uhc_latest$value), "</b> in ",
+          p03_uhc_latest$year
+        )
+      } else {
+        ""
+      },
       "."
     )
   }
@@ -4330,12 +4339,12 @@ medians_text <- function(m) {
   if (is.finite(m$x) && is.finite(m$y)) paste(p03_n0(m$x), "and", p03_p1(m$y))
 }
 parts <- c()
-if (!is.null(
-  medians_text(p03_region)
-)) parts <- c(parts, paste(p03_region$label, medians_text(p03_region)))
-if (!is.null(
-  medians_text(p03_income)
-)) parts <- c(parts, paste(paste0(ADJ, " countries"), medians_text(p03_income)))
+if (!is.null(medians_text(p03_region))) {
+  parts <- c(parts, paste(p03_region$label, medians_text(p03_region)))
+}
+if (!is.null(medians_text(p03_income))) {
+  parts <- c(parts, paste(paste0(ADJ, " countries"), medians_text(p03_income)))
+}
 if (length(parts) > 0) {
   p03_says <- c(
     p03_says, paste0("Medians of coverage and hardship: ", paste(parts, collapse = "; "), ".")
@@ -4372,11 +4381,9 @@ if (!is.null(p03_own) && nrow(p03_uhc_latest) > 0 && p03_uhc_latest$year > p03_o
     ifelse(gap_years == 1, "year", "years"), " earlier."
   ))
 }
-if (is.null(
-  p03_own
-) && nrow(
-  p03_peers
-) == 0) p03_says <- c(p03_says, "Too few peers have a survey to draw the comparison.")
+if (is.null(p03_own) && nrow(p03_peers) == 0) {
+  p03_says <- c(p03_says, "Too few peers have a survey to draw the comparison.")
+}
 p03_says <- head(p03_says, 3)
 
 out <- c(Lead = p03_lead)
@@ -4441,9 +4448,9 @@ if (nrow(p03_peers) > 0 || nrow(p03_path) > 0) {
     ) +
     theme_deck()
   if (nrow(p03_path) > 0) {
-    if (nrow(
-      p03_path
-    ) > 1) p <- p + geom_path(data = p03_path, colour = WB[["teal"]], linewidth = 0.9)
+    if (nrow(p03_path) > 1) {
+      p <- p + geom_path(data = p03_path, colour = WB[["teal"]], linewidth = 0.9)
+    }
     p <- p +
       geom_point(
         data = p03_path[-nrow(p03_path), ], shape = 21, fill = "white", colour = WB[["teal"]],
@@ -6490,6 +6497,7 @@ oc_values <- outc |>
   filter(is.finite(value), !log | value > 0) |>
   select(iso3, year, id, value, log, better, in_score)
 
+# nolint start: object_usage_linter. (dplyr reads columns by name inside these functions)
 # the least-squares line of one measure in one year (the outcome, on its natural log for the
 # rates, on the base-10 log of spending): intercept, slope, residual standard deviation, countries
 oc_fit_cache <- new.env()
@@ -6748,7 +6756,8 @@ oc_gap_words <- function(spec, component) {
         short = paste0(g, " points ", if (component$gap >= 0) "above" else "below"),
         rel = paste0(
           g, " percentage points ", if (component$gap >= 0) "higher than" else "lower than"
-        ), label = NULL
+        ),
+        label = NULL
       )
     } else {
       list(
@@ -6949,6 +6958,8 @@ oc_slide <- function(id) {
   p <- if (spec$log) p + scale_y_log10(labels = scales::label_comma(accuracy = 1)) else p
   list(values = out, data = d, plot = p)
 }
+# nolint end
+
 OC <- list()
 for (id in c("maternal", "tb", "stunting", "u5")) {
   OC[[id]] <- oc_slide(id)
