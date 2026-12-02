@@ -2261,11 +2261,11 @@ knitr::kable(tibble::enframe(slide_values[[SLOT[["q09"]]]], name = "What the sli
 if (!is.null(SLIDE3$main$plot)) print(SLIDE3$main$plot)
 ```
 
-## 4. What has driven changes in public health expenditure?
+## 8. What has driven changes in public health expenditure?
 
 Between `r TR$window$y0` and `r TR$window$y1`, changes in `r poss(SHORT)` real government health expenditure per person are decomposed into economic growth, changes in government expenditure relative to GDP, and changes in health’s share of the government budget. Their annual contributions, expressed in log points, sum to the total change. The `r ADJ` group medians provide context for each component but do not necessarily sum to the median total. Comparing the two halves of the period identifies accelerations or slowdowns of at least 1.5 log points per year. Economic growth provides important fiscal context but is not directly controlled by the health ministry.
 
-```{r slide-04-drivers}
+```{r slide-08-drivers}
 country_change <- TR$dec
 median_change <- TR$median
 out <- c()
@@ -2281,8 +2281,8 @@ if (is.null(country_change)) {
     )
   } else {
     out["Message"] <- paste(
-      "Government health spending, GDP and the government budget are not all published at",
-      "constant prices for this profile, so the change cannot be split into its parts."
+      "The profile lacks constant-price series for government health spending, GDP or the",
+      "government budget, so the change cannot be decomposed."
     )
   }
 } else {
@@ -2294,7 +2294,7 @@ if (is.null(country_change)) {
   part <- c(
     income = "the economy",
     pie = "the budget's share of GDP",
-    slice = "health's share of the budget"
+    slice = "health's share of government spending"
   )
   for (k in names(part)) {
     direction <- if (country_change[[k]] >= 0) "grew" else "fell"
