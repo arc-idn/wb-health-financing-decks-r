@@ -3716,7 +3716,8 @@ if (!is.null(PAYERS) && nrow(PAYERS) > 0) {
       drop = TRUE
     ) +
     labs(
-      title = paste0("Who paid for medicines bought outside a visit or a stay, ", split_row$year)
+      title = paste0("Who paid for medicines bought outside a visit or a stay, ", split_row$year),
+      fill = NULL
     ) +
     theme_void(base_family = "Open Sans") +
     theme(
@@ -4010,9 +4011,10 @@ if (AREA) {
       breaks = shown_fn
     ) +
     scale_x_continuous(
-      breaks = every_other, labels = FN_PTS$year[every_other], expand = expansion(mult = c(0, 0.05))
+      breaks = every_other, labels = FN_PTS$year[every_other], expand = c(0, 0)
     ) +
-    scale_y_continuous(limits = c(0, 100), expand = expansion(mult = c(0, 0))) +
+    scale_y_continuous(expand = expansion(mult = c(0, 0))) +
+    coord_cartesian(ylim = c(0, 100)) +
     labs(
       title = paste0("Share of ", OF_SHORT[[PREV$tier]], " by health care function"),
       x = NULL,
