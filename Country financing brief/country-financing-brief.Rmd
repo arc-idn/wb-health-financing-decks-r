@@ -5158,26 +5158,17 @@ if (!is.null(Q11_MAIN$ordered)) {
 
 ## Annex. Introduction
 
-The slide introduces the annex and lists each annex slide with its number.
+The slide introduces the annex and lists each annex slide with its number, in the labels of the contents slide.
 
-```{r slide-16-annex-divider}
-# The divider repeats the contents slide's labels: annex A1, then the six US$ copies when the
-# country has local-currency data
-annex_labels <- TITLES[["a1"]]
-if (LCU_MAIN) {
-  annex_labels <- c(
-    annex_labels,
-    "Annex A2: Decomposition, US$",
-    "Annex A3: Health for spending, US$",
-    "Annex A4: Financial protection, US$",
-    "Annex A5: Budgets and services, US$",
-    "Annex A6: Fiscal space, US$",
-    "Annex A7: Funding needed, US$"
-  )
-}
-annex_numbers <- POS[["a1"]] + seq_along(annex_labels) - 1
-slide_values[[16]] <- c(SHORT, paste(annex_numbers, annex_labels))
-knitr::kable(tibble::enframe(slide_values[[16]], name = "What the slide prints", value = "Value"))
+```{r slide-annex-divider}
+# The divider repeats the contents slide's labels: every annex row of the deck table, with its
+# slide number; the US$ copies are rows only when the country has local-currency data
+annex_list <- DECK[!is.na(DECK$annex), ]
+annex_labels <- paste0(
+  "Annex ", annex_list$annex, ": ", ifelse(annex_list$use_label, annex_list$label, annex_list$heading)
+)
+slide_values[[POS[["divider"]]]] <- c(CNAME, paste(annex_list$pos, annex_labels))
+knitr::kable(tibble::enframe(slide_values[[POS[["divider"]]]], name = "What the slide prints", value = "Value"))
 ```
 
 ## Annex A1. Relative gaps in health outcomes and financial protection
