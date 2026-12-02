@@ -7233,28 +7233,27 @@ K01_NAMES <- c(
 # "a, b and c": the deck's list of names
 k01_list <- function(x) knitr::combine_words(x, and = " and ", oxford_comma = FALSE)
 k01_points <- character()
-# one point: the finding, its detail without the final full stop, and the slide it comes from
-k01_add <- function(key, finding, detail) {
+# one point: the finding, its detail without the final full stop, and the slide it comes from;
+# NULL when the slide has nothing to quote
+k01_point <- function(key, finding, detail) {
   slide <- SLOT[[key]]
   if (is.null(slide) || is.na(slide) || is.null(finding) || is.null(detail)) {
-    return(invisible(NULL))
+    return(NULL)
   }
-  point <- paste0(finding, " ", sub("\\.$", "", detail), " (slide ", slide, ").")
-  assign("k01_points", c(k01_points, point), envir = globalenv())
-  invisible(NULL)
+  paste0(finding, " ", sub("\\.$", "", detail), " (slide ", slide, ").")
 }
 
 # 1. The main fiscal constraint of the decomposition (slide 6): revenue mobilisation, fiscal stance
 #    or the size of government spending, with the figures as the slide prints them
 if (isTRUE(Q09$ready) && isTRUE(Q09$peer_ok)) {
   if (is.na(Q09$binding)) {
-    k01_add(
+    k01_points <- c(k01_points, k01_point(
       "q09", "No fiscal budget step meets the binding constraint test.",
       paste0(
         "No fiscal step is over 5% below the income-group median. Health reprioritisation is ",
         "assessed separately."
       )
-    )
+    ))
   } else {
     binding_step <- Q09$steps[Q09$steps$step == Q09$binding, ]
     if (is.finite(binding_step$value) && is.finite(binding_step$median)) {
@@ -7271,13 +7270,13 @@ if (isTRUE(Q09$ready) && isTRUE(Q09$peer_ok)) {
           " at the income-group median"
         )
       }
-      k01_add(
+      k01_points <- c(k01_points, k01_point(
         "q09", paste0(cap_first(K01_NAMES[[Q09$binding]]), " is the main fiscal constraint."),
         paste0(
           "In ", Q09$year, ", ", SHORT_NAME, " had ", figures,
           "; health's share of government spending is assessed separately."
         )
-      )
+      ))
     }
   }
 }
@@ -7292,7 +7291,7 @@ if (!is.null(TR$dec) && is.finite(TR$dec[["total"]])) {
     "health's share of government spending" = TR$dec[["slice"]]
   )
   if (all(is.finite(parts))) {
-    k01_add(
+    k01_points <- c(k01_points, k01_point(
       "a3",
       paste0(
         "Real government health spending per person ",
@@ -7304,7 +7303,7 @@ if (!is.null(TR$dec) && is.finite(TR$dec[["total"]])) {
         "Annual contributions: ", k01_list(paste(names(parts), contribution(parts))),
         "; the decomposition shows where the change came from, not why."
       )
-    )
+    ))
   }
 }
 
@@ -7342,7 +7341,7 @@ if (length(sdg_known) > 0) {
       "; paths to 2030 are illustrative, not forecasts."
     )
   }
-  k01_add("o05", head_text, detail)
+  k01_points <- c(k01_points, k01_point("o05", head_text, detail))
 }
 
 # 4. Financial protection (slide 12): the survey rate and the typical rate at the same spending
@@ -7355,13 +7354,13 @@ if (protection_known) {
   } else {
     "spent more than 10% of the household budget on health"
   }
-  k01_add(
+  k01_points <- c(k01_points, k01_point(
     "q02", paste0(pct_txt(protection$value), " of people ", measure, " in ", protection$year, "."),
     paste0(
       "At this level of government health spending, the typical rate was ",
       pct_txt(protection$expected), "."
     )
-  )
+  ))
 }
 
 # 5. The health priority ladder (slide 21): the value of the steps, and how the largest compares
@@ -7388,7 +7387,7 @@ if (isTRUE(F05_MAIN$ladder$y1 > 0) && !is.null(F05_MAIN$steps)) {
         none = "is above the country's own past pace"
       )[[reach_verdict$key]]
     }
-    k01_add(
+    k01_points <- c(k01_points, k01_point(
       "f05",
       paste0(
         "A 1.5-point rise in health's share of government spending by ", reach$year,
@@ -7399,7 +7398,7 @@ if (isTRUE(F05_MAIN$ladder$y1 > 0) && !is.null(F05_MAIN$steps)) {
         near$year, " (+0.5 point) and ", step_value(core), " by ", core$year, " (+1 point)",
         if (!is.null(pace_say)) paste0("; the 1.5-point step ", pace_say) else "", "."
       )
-    )
+    ))
   }
 }
 
@@ -7414,7 +7413,7 @@ if (isTRUE(f06$ready) && nrow(f06$rows) >= 2) {
   } else {
     "stay"
   }
-  k01_add(
+  k01_points <- c(k01_points, k01_point(
     "f06",
     paste0(
       "If external financing falls 20% by ", last_year_row$year,
@@ -7431,7 +7430,7 @@ if (isTRUE(f06$ready) && nrow(f06$rows) >= 2) {
       "In this illustrative accounting projection, external financing's share falls from ",
       pct_txt(first_year$pct_ext), " to ", pct_txt(last_year_row$pct_ext), "."
     )
-  )
+  ))
 }
 
 out <- unlist(k01_points)
