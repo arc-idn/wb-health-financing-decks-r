@@ -3640,855 +3640,189 @@ if (f06$ready) {
 }
 ```
 
-## Annex A11 to A14. Four outcomes against health spending
+## 11. What is the main performance gap: health, financial protection, or both?
 
-*Does `r SHORT_NAME` achieve better maternal, tuberculosis, child-nutrition and child-survival results than countries spending as much on health?*
+Health outcome performance and financial protection are jointly assessed using standardised deviations from cross-country expenditure benchmarks (slide 12 and annex slide 39). Higher values indicate more favourable performance on both axes. A score of -0.5 or lower identifies a deficit in the relevant dimension, separating countries into four groups: no deficit, health outcomes deficit only, financial protection deficit only, and deficits in both. Scores are based on PPP expenditure comparisons, but the underlying models and reference years may differ; consequently, the figure indicates the presence of relative deficits rather than providing a directly comparable measure of their magnitude.
 
-Slides 35 to 38 repeat the logic of annex slide 39 for one outcome at a time: maternal mortality, tuberculosis incidence, child stunting and under-five mortality. Each outcome is set against current health spending per person in PPP international dollars on a log scale, with the least-squares line of the level typical at each spending level, the country marked with its gap to that line, and four comparators named. The line is fitted to the natural log of the rate on the base-10 log of spending, as on slide 39, except that every country publishing PPP spending takes part, because these slides have no US dollar copy. The fit year is the latest year at or before 2023 in which at least 150 countries publish spending, the outcome charted and at least two of premature NCD, under-five and maternal mortality; a country without a value that year is placed at its latest year within five years, against that year's line. Child stunting is measured in household surveys, and at most 52 countries report one in any year. Each country therefore enters with its latest survey in the ten years to 2023, paired with its health spending in the survey year at constant 2023 PPP, and the fit uses this pooled cross-section. A gap of 0.5 residual standard deviations or more marks better or worse than typical. The comparators are the four countries of the region (one million people or more where the country has that many) closest in log spending, filled from the income group where the region has fewer than four.
+```{r slide-11-performance-gap}
+# The main slide uses the PPP scores, unless the country has a protection score only at
+# market exchange rates
+usd_protection_only <- is.finite(GAP_USD$protection$z) && !is.finite(GAP_PPP$protection$z)
+A1_PPP <- LCU_MAIN && isTRUE(HEALTH_PPP$ready) && !usd_protection_only
+gap_fit <- if (A1_PPP) GAP_PPP else GAP_USD
+health_fit <- if (A1_PPP) HEALTH_PPP else HEALTH_USD
+protection_fit <- if (A1_PPP) PROT_PPP else PROT_USD
+health_z <- gap_fit$health$z
+protection_z <- gap_fit$protection$z
 
-```{r outcome-annex-helpers}
-# The measures of the four fits. log: the rate is fitted on its natural log; better is -1 where
-# lower is better; in_score: the measure enters the health score used to pick the country's year.
-OC_MEASURES <- tibble::tribble(
-  ~id, ~log, ~better, ~in_score,
-  "ncd", TRUE, -1, TRUE,
-  "u5", TRUE, -1, TRUE,
-  "maternal", TRUE, -1, TRUE,
-  "uhc", FALSE, 1, FALSE,
-  "tb", TRUE, -1, FALSE
+# scores print to two decimals with a sign; one that rounds to zero prints as 0.00
+health_text <- NULL
+if (is.finite(health_z)) {
+  health_text <- paste0("health ", num(health_z, 2, plus = TRUE), " (", gap_fit$health$year, ")")
+}
+protection_text <- NULL
+if (is.finite(protection_z)) {
+  protection_text <- paste0(
+    "protection ", num(protection_z, 2, plus = TRUE), " (survey ", gap_fit$protection$year, ")"
+  )
+}
+
+# why a score is missing
+if (is.na(protection_fit$country$measure)) {
+  no_protection <- "no household survey of health costs is published"
+} else if (!is.finite(protection_fit$country$spending)) {
+  no_protection <- paste0(
+    "the ", protection_fit$country$year,
+    " survey has no government health spending figure for its year"
+  )
+} else {
+  no_protection <- "too few countries have a survey to compare with"
+}
+if (!isTRUE(health_fit$ready)) {
+  no_health <- "too few countries publish spending and outcomes for the same year"
+} else {
+  no_health <- "fewer than two of premature NCD, under-five and maternal mortality are published"
+}
+
+out <- c()
+if (gap_fit$gap == "both") {
+  out["Lead"] <- paste0(
+    "A gap in both: ", health_text, " and ", protection_text, " are at least 0.5 standard",
+    " deviations below the level typical at the country's spending."
+  )
+} else if (gap_fit$gap == "health" && !is.null(protection_text)) {
+  out["Lead"] <- paste0(
+    "Health has the gap: ", health_text, " is below -0.5, while ", protection_text,
+    " is not."
+  )
+} else if (gap_fit$gap == "health") {
+  out["Lead"] <- paste0(
+    "The gap is in health (", health_text, "); financial protection has no score."
+  )
+} else if (gap_fit$gap == "protection" && !is.null(health_text)) {
+  out["Lead"] <- paste0(
+    "Financial protection has the gap: ", protection_text, " is below -0.5, while ",
+    health_text, " is not."
+  )
+} else if (gap_fit$gap == "protection") {
+  out["Lead"] <- paste0(
+    "The gap is in financial protection (", protection_text, "); health has no score."
+  )
+} else if (gap_fit$gap == "neither") {
+  out["Lead"] <- paste0(
+    "No gap: neither ", health_text, " nor ", protection_text, " is 0.5 standard deviations",
+    " or more below the level typical at the country's spending."
+  )
+} else if (!is.null(health_text)) {
+  # one score only, or none
+  health_words <- case_when(
+    health_z >= 0.5 ~ "better than typical",
+    health_z <= -0.5 ~ "worse than typical",
+    TRUE ~ "close to typical"
+  )
+  out["Lead"] <- paste0(
+    "Health is ", health_words, " (", health_text, "), but financial protection has no",
+    " score: ", no_protection, "."
+  )
+} else if (!is.null(protection_text)) {
+  protection_words <- case_when(
+    protection_z >= 0.5 ~ "stronger than typical",
+    protection_z <= -0.5 ~ "weaker than typical",
+    TRUE ~ "close to typical"
+  )
+  out["Lead"] <- paste0(
+    "Financial protection is ", protection_words, " (", protection_text,
+    "), but health has no score: ", no_health, "."
+  )
+} else {
+  out["Lead"] <- paste0(
+    "Neither score can be computed: for health, ", no_health, "; for protection, ",
+    no_protection, "."
+  )
+}
+counts <- gap_fit$counts
+if (counts[["n"]] > 0) {
+  out["Count: health gap only"] <- paste("Health gap only:", counts[["health"]])
+  out["Count: gap in both"] <- paste("Gap in both:", counts[["both"]])
+  out["Count: protection gap only"] <- paste("Protection gap only:", counts[["protection"]])
+  out["Count: no gap"] <- paste("No gap:", counts[["neither"]])
+}
+out["Countries with both scores"] <- paste0(
+  "Each dot is a country with both scores (", counts[["n"]], ")"
 )
-# The four slides: how each prints (decimals, a % sign, the unit in the lead, the nouns, the axis
-# title, the notes under the chart), as the deck words them
-OC_SPECS <- list(
-  maternal = list(
-    title = "Maternal mortality and health spending", kind = "annual", dec = 0, pct = FALSE,
-    lead = "per 100,000 live births", noun = "maternal mortality", log = TRUE, fit_log = TRUE,
-    axis = "Maternal deaths per 100,000 births (log scale)",
-    say = "UN inter-agency estimates model maternal mortality where death registration is incomplete.",
-    src = "maternal mortality ratio (UN Maternal Mortality Estimation Inter-agency Group)"
-  ),
-  tb = list(
-    title = "Tuberculosis and health spending", kind = "annual", dec = 0, pct = FALSE,
-    lead = "per 100,000 people", noun = "tuberculosis incidence", log = TRUE, fit_log = TRUE,
-    axis = "New tuberculosis cases per 100,000 people (log scale)",
-    say = "WHO estimates tuberculosis incidence, including new and relapse cases that are never diagnosed or notified.",
-    src = "tuberculosis incidence (WHO Global Tuberculosis Programme)"
-  ),
-  stunting = list(
-    title = "Child stunting and health spending", kind = "survey", dec = 1, pct = TRUE,
-    lead = "", noun = "child stunting", lower = "child stunting", log = FALSE, fit_log = TRUE,
-    axis = "Children under five who are stunted, %", say = NULL,
-    src = "child stunting (UNICEF, WHO and World Bank Joint Child Malnutrition Estimates, country surveys)"
-  ),
-  u5 = list(
-    title = "Under-five mortality and health spending", kind = "annual", dec = 1, pct = FALSE,
-    lead = "per 1,000 live births", noun = "under-five mortality", log = TRUE, fit_log = TRUE,
-    axis = "Under-five deaths per 1,000 births (log scale)",
-    say = "UN inter-agency estimates model under-five mortality from surveys and death registration.",
-    src = "under-five mortality (UN Inter-agency Group for Child Mortality Estimation)"
-  )
-)
-OC_SURVEY_SPAN <- 10 # stunting: each country's latest survey in the ten years to 2023
-OC_MIN_FIT <- 100 # a fit needs at least 100 countries
-OC_BROAD <- 150 # a fit year needs at least 150 countries with the charted outcome and two others
-OC_FALLBACK <- 5 # a country's year may lie up to five years before the fit year
-OC_VERDICT_Z <- 0.5 # within 0.5 residual standard deviations is close to typical
-OC_N_PEERS <- 4
-
-# Health spending per person in current PPP international dollars, every country and year that
-# publishes it (the US$ figure is not required)
-oc_spend <- fin_wide |>
-  filter(is.finite(che_ppp_pc), che_ppp_pc > 0) |>
-  select(iso3, year, spend = che_ppp_pc)
-# the outcomes of the fits; a rate must be above zero to take its log
-oc_values <- outc |>
-  inner_join(OC_MEASURES, by = "id") |>
-  filter(is.finite(value), !log | value > 0) |>
-  select(iso3, year, id, value, log, better, in_score)
-
-# the least-squares line of one measure in one year (the outcome, on its natural log for the
-# rates, on the base-10 log of spending): intercept, slope, residual standard deviation, countries
-oc_fit_cache <- list()
-oc_fit_at <- function(year, measure) {
-  key <- paste(year, measure)
-  if (!is.null(oc_fit_cache[[key]])) {
-    return(oc_fit_cache[[key]])
-  }
-  points <- inner_join(
-    filter(oc_spend, year == !!year),
-    filter(oc_values, year == !!year, id == measure),
-    by = c("iso3", "year")
-  )
-  fit <- NULL
-  if (nrow(points) >= OC_MIN_FIT) {
-    y <- ifelse(points$log, log(points$value), points$value)
-    model <- lm(y ~ log10(points$spend))
-    fit <- list(a = unname(coef(model)[1]), b = unname(coef(model)[2]), sd = sigma(model), n = nrow(points), r2 = summary(model)$r.squared)
-  }
-  oc_fit_cache[[key]] <<- fit %||% FALSE
-  fit
+if (A1_PPP) {
+  out["Slides of the two fits"] <- paste0("(slides ", SLOT[["q01"]], " and ", SLOT[["q02"]], ")")
 }
-oc_get_fit <- function(year, measure) {
-  fit <- oc_fit_at(year, measure)
-  if (isFALSE(fit)) NULL else fit
-}
-
-# The comparators: the region's countries (the country itself excluded) with spending and the
-# outcome, one million people or more when the country has that many, closest in log spending,
-# filled from the income group; ties broken by the ISO code
-oc_peers <- function(candidates, own_spend, own_year, pop_year_of) {
-  population <- function(iso, year) {
-    p <- fin_wide$pop[fin_wide$iso3 == iso & fin_wide$year == year]
-    if (length(p) == 1 && is.finite(p)) p else NA_real_
-  }
-  pop_of <- function(iso) {
-    year <- pop_year_of(iso)
-    p <- population(iso, year)
-    if (is.finite(p)) p else population(iso, year - 1)
-  }
-  own_pop <- pop_of(ISO)
-  big_only <- is.finite(own_pop) && own_pop >= 1000
-  candidates <- candidates |>
-    filter(iso3 != ISO) |>
-    mutate(
-      pop = vapply(iso3, pop_of, 0),
-      distance = abs(log10(x) - log10(own_spend))
-    ) |>
-    filter(!big_only | (is.finite(pop) & pop >= 1000)) |>
-    arrange(distance, iso3)
-  chosen <- head(filter(candidates, iso3 %in% REG_MEMBERS), OC_N_PEERS)
-  if (nrow(chosen) < OC_N_PEERS) {
-    fill_ins <- filter(candidates, iso3 %in% INC_MEMBERS, !iso3 %in% chosen$iso3)
-    chosen <- bind_rows(chosen, head(fill_ins, OC_N_PEERS - nrow(chosen)))
-  }
-  mutate(chosen, region = iso3 %in% REG_MEMBERS)
-}
-
-# One outcome of the four: the fit year, the country's year, its value against the typical level,
-# the comparators and the country's rank. The annual outcomes follow slide 39's fit; stunting
-# pools each country's latest survey.
-oc_build <- function(id) {
-  spec <- OC_SPECS[[id]]
-  if (spec$kind == "annual") oc_build_annual(id, spec) else oc_build_survey(id, spec)
-}
-# the z of an observation against a fit: positive when better than typical (lower is better for
-# all four outcomes)
-oc_z <- function(spec, fit, x, y) {
-  value <- if (spec$fit_log) log(y) else y
-  -(value - (fit$a + fit$b * log10(x))) / fit$sd
-}
-oc_verdict <- function(z) ifelse(!is.finite(z), NA_character_, ifelse(z >= OC_VERDICT_Z, "better", ifelse(z <= -OC_VERDICT_Z, "worse", "close")))
-oc_expected <- function(spec, fit, x) {
-  e <- fit$a + fit$b * log10(x)
-  if (spec$fit_log) exp(e) else e
-}
-
-oc_build_annual <- function(id, spec) {
-  measure_ids <- c("ncd", "u5", "maternal", "uhc", if (id == "tb") "tb")
-  scored_ids <- c("ncd", "u5", "maternal")
-  d <- list(ready = FALSE, spec = spec, id = id, year = NA, peers = data.frame())
-  # the fit year: the latest year with spending, the outcome and two scored outcomes for at least
-  # 150 countries
-  for (candidate in MAX_YEAR:2000) {
-    with_spending <- oc_spend$iso3[oc_spend$year == candidate]
-    have <- oc_values |>
-      filter(year == candidate, iso3 %in% with_spending) |>
-      group_by(iso3) |>
-      summarise(has_id = any(id == !!id), n_scored = sum(id %in% scored_ids))
-    if (sum(have$has_id & have$n_scored >= 2) >= OC_BROAD) {
-      d$year <- candidate
-      break
-    }
-  }
-  if (is.na(d$year)) {
-    return(d)
-  }
-  # the country's components in one year: each measure with a fit and a value
-  score_at <- function(iso, year) {
-    s <- oc_spend$spend[oc_spend$iso3 == iso & oc_spend$year == year]
-    if (length(s) != 1) {
-      return(NULL)
-    }
-    parts <- list()
-    for (mid in measure_ids) {
-      fit <- oc_get_fit(year, mid)
-      v <- oc_values[oc_values$iso3 == iso & oc_values$year == year & oc_values$id == mid, ]
-      if (is.null(fit) || nrow(v) != 1) next
-      m <- OC_MEASURES[OC_MEASURES$id == mid, ]
-      t <- if (m$log) log(v$value) else v$value
-      e <- fit$a + fit$b * log10(s)
-      z <- m$better * (t - e) / fit$sd
-      expected <- if (m$log) exp(e) else e
-      parts[[mid]] <- list(
-        id = mid, in_score = m$in_score, year = year, value = v$value, expected = expected,
-        gap = v$value - expected, ratio = if (m$log) v$value / expected else NA_real_, z = z, verdict = oc_verdict(z)
-      )
-    }
-    zs <- vapply(Filter(function(p) p$in_score, parts), function(p) p$z, 0)
-    list(year = year, spend = s, components = parts, z = if (length(zs) >= 2) mean(zs) else NA_real_)
-  }
-  best <- function(need) {
-    for (year in d$year:max(2000, d$year - OC_FALLBACK)) {
-      r <- score_at(ISO, year)
-      if (!is.null(r) && need(r)) {
-        return(r)
-      }
-    }
-    NULL
-  }
-  own <- best(function(r) is.finite(r$z)) %||% best(function(r) length(r$components) > 0)
-  cy <- if (!is.null(own)) own$year else d$year
-  d$ready <- TRUE
-  d$cyear <- cy
-  d$country <- list(spend = if (!is.null(own)) own$spend else NA_real_, components = if (!is.null(own)) own$components else list())
-  fit <- oc_get_fit(cy, id)
-  component <- d$country$components[[id]]
-  if (!is.null(fit)) {
-    points <- inner_join(
-      filter(oc_spend, year == cy),
-      filter(oc_values, year == cy, id == !!id),
-      by = c("iso3", "year")
-    ) |>
-      filter(iso3 != ISO) |>
-      transmute(iso3, x = spend, y = value)
-    d$scatter <- list(
-      year = cy, points = points, fit = fit, component = component,
-      n = nrow(points) + as.integer(!is.null(component))
-    )
-    if (!is.null(component)) {
-      ok <- inner_join(
-        filter(oc_spend, year == cy), filter(oc_values, year == cy, id == !!id), by = c("iso3", "year")
-      ) |>
-        transmute(iso3, x = spend, y = value)
-      d$peers <- oc_peers(ok, d$country$spend, cy, function(iso) cy)
-      d$peers$z <- oc_z(spec, fit, d$peers$x, d$peers$y)
-      zs <- oc_z(spec, fit, points$x, points$y)
-      d$zrank <- list(better = sum(zs > component$z, na.rm = TRUE), n = sum(is.finite(zs)))
-    }
-  }
-  d
-}
-
-oc_build_survey <- function(id, spec) {
-  y1 <- MAX_YEAR
-  y0 <- y1 - OC_SURVEY_SPAN + 1
-  # spending at constant 2023 PPP: constant 2023 US$ times the country's 2023 ratio of PPP to
-  # US$ spending
-  ratio_2023 <- fin_wide |>
-    filter(year == BASE, is.finite(che_ppp_pc), is.finite(che_pc_usd), che_ppp_pc > 0, che_pc_usd > 0) |>
-    transmute(iso3, factor = che_ppp_pc / che_pc_usd)
-  constant_ppp <- fin_wide |>
-    filter(is.finite(che_usd2023_pc), che_usd2023_pc > 0) |>
-    inner_join(ratio_2023, by = "iso3") |>
-    transmute(iso3, year, x = che_usd2023_pc * factor)
-  surveys <- outc |>
-    filter(id == !!id, is.finite(value), value > 0, year <= y1)
-  rows <- surveys |>
-    filter(year >= y0) |>
-    inner_join(constant_ppp, by = c("iso3", "year")) |>
-    group_by(iso3) |>
-    slice_max(year, n = 1) |>
-    ungroup() |>
-    transmute(iso3, year, x, y = value)
-  d <- list(
-    ready = FALSE, spec = spec, id = id, y0 = y0, y1 = y1, year = NA, peers = data.frame(),
-    surveys = filter(surveys, iso3 == ISO) |> arrange(year)
+group_counts <- gap_fit$group_counts
+if (group_counts[["n"]] > 0) {
+  out["Income group"] <- paste0(
+    "Of ", group_counts[["n"]], " ", ADJ, " countries with both scores, ",
+    group_counts[["neither"]], " have no gap, ", group_counts[["health"]], " a health gap, ",
+    group_counts[["protection"]], " a protection gap and ", group_counts[["both"]], " both."
   )
-  if (nrow(rows) < OC_MIN_FIT) {
-    return(d)
-  }
-  model <- lm(log(rows$y) ~ log10(rows$x))
-  fit <- list(a = unname(coef(model)[1]), b = unname(coef(model)[2]), sd = sigma(model), n = nrow(rows), r2 = summary(model)$r.squared)
-  me <- rows[rows$iso3 == ISO, ]
-  d$ready <- TRUE
-  d$year <- paste(y0, "to", y1)
-  d$cyear <- if (nrow(me) == 1) me$year else NA
-  points <- filter(rows, iso3 != ISO)
-  component <- NULL
-  if (nrow(me) == 1) {
-    z <- oc_z(spec, fit, me$x, me$y)
-    expected <- oc_expected(spec, fit, me$x)
-    component <- list(
-      id = id, year = me$year, value = me$y, expected = expected, gap = me$y - expected,
-      ratio = NA_real_, z = z, verdict = oc_verdict(z)
-    )
-    d$country <- list(spend = me$x, components = setNames(list(component), id))
-    survey_year <- setNames(rows$year, rows$iso3)
-    d$peers <- oc_peers(rows |> transmute(iso3, x, y), me$x, me$year, function(iso) unname(survey_year[iso]))
-    d$peers$year <- survey_year[d$peers$iso3]
-    d$peers$z <- oc_z(spec, fit, d$peers$x, d$peers$y)
-  }
-  d$scatter <- list(
-    year = d$year, points = points, fit = fit, component = component, n = nrow(points) + as.integer(!is.null(component))
-  )
-  if (!is.null(component)) {
-    zs <- oc_z(spec, fit, points$x, points$y)
-    d$zrank <- list(better = sum(zs > component$z, na.rm = TRUE), n = sum(is.finite(zs)))
-  }
-  d
 }
+slide_values[[SLOT[["a1"]]]] <- out
+knitr::kable(tibble::enframe(slide_values[[SLOT[["a1"]]]], name = "What the slide prints", value = "Value"))
 
-# the gap to the typical level in the measure's own terms: a ratio on a log scale ("23% higher
-# than"), a difference in points otherwise
-oc_gap_words <- function(spec, component) {
-  if (spec$log) {
-    r <- abs(component$ratio - 1) * 100
-    direction <- if (component$ratio < 1) "lower than" else "higher than"
-    list(short = paste0(num(r, 0), "% ", if (component$ratio < 1) "lower" else "higher"), rel = paste0(num(r, 0), "% ", direction), label = paste0(num(r, 0), "% ", direction))
-  } else {
-    g <- num(abs(component$gap), 1)
-    if (spec$pct) {
-      list(
-        short = paste0(g, " points ", if (component$gap >= 0) "above" else "below"),
-        rel = paste0(g, " percentage points ", if (component$gap >= 0) "higher than" else "lower than"), label = NULL
-      )
-    } else {
-      list(short = paste0(g, " points ", if (component$gap >= 0) "above" else "below"), rel = paste0(g, " points ", if (component$gap >= 0) "above" else "below"), label = NULL)
-    }
-  }
-}
-oc_fmt <- function(spec, x) paste0(num(x, spec$dec), if (spec$pct) "%" else "")
-OC_VERDICT_WORDS <- c(better = "better than typical", worse = "worse than typical", close = "close to typical")
-# a list "a, b and c"
-oc_list <- function(items) knitr::combine_words(items, oxford_comma = FALSE)
-
-# The slide's printed values and its figure, for one outcome
-oc_slide <- function(id) {
-  d <- oc_build(id)
-  spec <- d$spec
-  out <- c()
-  component <- d$scatter$component
-  if (!isTRUE(d$ready) || is.null(component)) {
-    why <- if (is.null(d$scatter)) {
-      paste0(
-        paste0(toupper(substr(spec$noun, 1, 1)), substring(spec$noun, 2)),
-        " and health spending are not published for enough countries in the same ",
-        if (spec$kind == "survey") "decade" else "year", " to draw this comparison."
-      )
-    } else {
-      paste0(
-        paste0(toupper(substr(spec$noun, 1, 1)), substring(spec$noun, 2)), " is not published for ", SHORT_NAME,
-        " together with its health spending ",
-        if (spec$kind == "survey") paste0("in a survey from ", d$y0, " to ", d$y1) else paste0("for ", d$cyear %||% d$year, " or the five years before"),
-        ", so it cannot be placed among countries spending as much on health."
-      )
-    }
-    out["Lead"] <- why
-    last <- if (spec$kind == "survey" && !is.null(d$surveys) && nrow(d$surveys) > 0) d$surveys[nrow(d$surveys), ] else NULL
-    out["Message"] <- if (!is.null(last)) {
-      paste0(
-        "Not available. The latest survey for ", SHORT_NAME, " is from ", last$year,
-        if (last$year >= d$y0) ", a year with no health spending at constant 2023 PPP" else "", "."
-      )
-    } else {
-      "Not available."
-    }
-    return(list(values = out, data = d, plot = NULL))
-  }
-  gap <- oc_gap_words(spec, component)
-  value_text <- paste0(oc_fmt(spec, component$value), if (nzchar(spec$lead)) paste0(" ", spec$lead) else "")
-  expected_text <- oc_fmt(spec, component$expected)
-  relation <- if (component$verdict == "close") {
-    paste0("close to the ", expected_text, " typical")
-  } else {
-    paste0("<b>", gap$rel, "</b> the ", expected_text, " typical")
-  }
-  when <- if (spec$kind == "survey") paste0("In ", component$year, " (latest survey)") else paste0("In ", component$year)
-  spending <- fmt_money(d$country$spend, "Int$")
-  tails <- if (spec$kind == "survey") {
-    c(paste0(" (constant 2023 PPP, ", d$scatter$n, " countries)"), " (constant 2023 PPP)", "")
-  } else {
-    c(paste0(" (PPP, ", d$scatter$n, " countries)"), " (PPP)", "")
-  }
-  lead <- ""
-  for (tail_text in tails) {
-    lead <- paste0(
-      when, ", ", spec$noun, " was <b>", value_text, "</b>, ", relation, " of countries spending <b>", spending,
-      "</b> per person on health", tail_text, "."
-    )
-    if (lead_fits(lead) || tail_text == "") break
-  }
-  out["Lead"] <- gsub("<[^>]+>", "", lead)
-  out["Y axis"] <- spec$axis
-  out["X axis"] <- if (spec$kind == "survey") {
-    "Health spending per person in the survey year, constant 2023 Int$ (PPP, log scale)"
-  } else {
-    paste0("Health spending per person, current international $ (PPP, log scale), ", d$scatter$year)
-  }
-  out["Gap label"] <- paste(gap$label %||% gap$short, "typical")
-  out["Note"] <- paste0(
-    if (spec$kind == "survey") {
-      paste0("Each dot is a country's latest survey, ", d$y0, " to ", d$y1, ". Dashed line: typical outcomes at each spending level (fit across ", d$scatter$n, " countries), ")
-    } else {
-      paste0("Each dot is a country, ", d$scatter$year, ", spending in PPP. Dashed line: typical outcomes at each spending level (fit across ", d$scatter$n, " countries), ")
-    },
-    "an association, not an effect of spending. ",
-    if (nrow(d$peers) > 0) {
-      paste0(
-        "Dark dots: the ", nrow(d$peers), " countries ", if (all(d$peers$region)) "of the region" else "of the region or income group",
-        " closest in spending."
-      )
-    } else {
-      ""
-    }
-  )
-  verdict_sentence <- paste0(
-    "At this spending level, ", poss(SHORT_NAME), " ", spec$noun, " is ", OC_VERDICT_WORDS[[component$verdict]], "."
-  )
-  if (!is.null(d$zrank)) {
-    verdict_sentence <- paste0(
-      verdict_sentence, " Relative to health spending per person, ", d$zrank$better, " of ", d$zrank$n,
-      " other countries do better."
-    )
-  }
-  out["Sentence, verdict"] <- verdict_sentence
-  with_value <- filter(d$peers, is.finite(y))
-  if (nrow(with_value) > 0) {
-    where <- if (all(d$peers$region)) " of the region" else ""
-    lower <- with_value |> filter(y < component$value)
-    lower_items <- paste0(pu_sent(lower$iso3), " (", oc_fmt(spec, lower$y), ")")
-    lower_name <- spec$lower %||% spec$noun
-    out["Sentence, peers"] <- if (nrow(lower) == 0) {
-      paste0("None of the ", nrow(with_value), " countries", where, " closest in spending has lower ", lower_name, " than ", SHORT_NAME, ".")
-    } else if (nrow(lower) == nrow(with_value)) {
-      paste0("All ", nrow(with_value), " countries", where, " closest in spending have lower ", lower_name, ": ", oc_list(lower_items), ".")
-    } else {
-      paste0(
-        "Of the ", nrow(with_value), " countries", where, " closest in spending, ", oc_list(lower_items), " ",
-        if (nrow(lower) == 1) "has" else "have", " lower ", lower_name, "."
-      )
-    }
-  }
-  out["Sentence, data"] <- spec$say %||% paste0(
-    "Household surveys measure stunting; the latest survey for ", SHORT_NAME, " is from ", d$cyear, "."
-  )
-  out["Source"] <- paste0(
-    "WHO, Global Health Expenditure Database (2025 update): health spending per person in PPP. World Bank, World Development Indicators: ",
-    spec$src, "."
-  )
-
-  # The figure: every country at its spending, the line typical at each spending level, the
-  # country with its gap to that line, and the comparators darker
-  fit <- d$scatter$fit
-  points <- d$scatter$points
-  grid <- 10^seq(log10(min(points$x, d$country$spend) * 0.9), log10(max(points$x, d$country$spend) * 1.1), length.out = 80)
-  curve <- tibble(x = grid, y = oc_expected(spec, fit, grid))
-  p <- ggplot(points, aes(x, y)) +
-    geom_point(colour = WB[["faint"]], size = 1.8) +
-    geom_point(data = filter(points, iso3 %in% d$peers$iso3), colour = WB[["muted"]], size = 2.6) +
-    geom_line(data = curve, linetype = "dashed", colour = WB[["ink"]]) +
-    annotate("segment", x = d$country$spend, xend = d$country$spend, y = component$expected, yend = component$value, colour = WB[["teal"]], linewidth = 1) +
-    annotate("point", x = d$country$spend, y = component$value, colour = WB[["teal"]], size = 4) +
-    geom_text_repel(
-      data = bind_rows(
-        tibble(x = d$country$spend, y = component$value, label = paste0(pu_short(ISO, 20), "\n", out[["Gap label"]]), face = "bold"),
-        tibble(x = d$peers$x, y = d$peers$y, label = fx_name(d$peers$iso3), face = "plain")
-      ),
-      aes(label = label, fontface = face), family = "Open Sans", size = 3.3, colour = WB[["dark"]],
-      box.padding = 0.6, min.segment.length = 0, max.overlaps = Inf, seed = 1
-    ) +
-    scale_x_log10(labels = scales::label_comma(accuracy = 1)) +
-    labs(title = spec$title, subtitle = "Dashed: the level typical at each spending level", x = out[["X axis"]], y = spec$axis) +
-    theme_deck()
-  p <- if (spec$log) p + scale_y_log10(labels = scales::label_comma(accuracy = 1)) else p
-  list(values = out, data = d, plot = p)
-}
-OC <- list()
-for (id in c("maternal", "tb", "stunting", "u5")) {
-  OC[[id]] <- oc_slide(id)
-}
-```
-
-### Annex A11. Maternal mortality and health spending
-
-```{r slide-35-annex-a11-maternal}
-# Maternal mortality against health spending per person in PPP (slide 35)
-slide_values[[SLOT[["o01"]]]] <- OC$maternal$values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["o01"]]]], name = "What the slide prints", value = "Value"))
-if (!is.null(OC$maternal$plot)) print(OC$maternal$plot)
-```
-
-### Annex A12. Tuberculosis and health spending
-
-```{r slide-36-annex-a12-tuberculosis}
-# Tuberculosis incidence against health spending per person in PPP (slide 36)
-slide_values[[SLOT[["o02"]]]] <- OC$tb$values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["o02"]]]], name = "What the slide prints", value = "Value"))
-if (!is.null(OC$tb$plot)) print(OC$tb$plot)
-```
-
-### Annex A13. Child stunting and health spending
-
-```{r slide-37-annex-a13-stunting}
-# Child stunting against health spending per person at constant 2023 PPP (slide 37)
-slide_values[[SLOT[["o03"]]]] <- OC$stunting$values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["o03"]]]], name = "What the slide prints", value = "Value"))
-if (!is.null(OC$stunting$plot)) print(OC$stunting$plot)
-```
-
-### Annex A14. Under-five mortality and health spending
-
-```{r slide-38-annex-a14-under-five}
-# Under-five mortality against health spending per person in PPP (slide 38)
-slide_values[[SLOT[["o04"]]]] <- OC$u5$values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["o04"]]]], name = "What the slide prints", value = "Value"))
-if (!is.null(OC$u5$plot)) print(OC$u5$plot)
-```
-
-## Annex A15. Are health outcomes commensurate with health spending?
-
-Premature mortality from noncommunicable diseases is compared with health expenditure per person, measured in PPP international dollars, across countries in `r if (isTRUE(HEALTH_PPP$ready)) HEALTH_PPP$cyear else "the benchmark year"`. The fitted relationship represents the mortality level typically observed at a given expenditure level. `r SHORT` is positioned relative to this benchmark and compared with four geographically relevant countries with similar spending. The accompanying composite score incorporates premature NCD, under-five, and maternal mortality. Countries below the mortality curve perform better than the cross-country benchmark at their expenditure level. These patterns are associations, not estimates of the causal effect of spending; NCD mortality estimates may also rely on statistical modelling where vital registration is incomplete.
-
-```{r slide-39-health-for-spending}
-# How each measure is printed: decimals, a % sign, its name in the sentence, its unit and its
-# axis title
-MEASURE_FORMAT <- data.frame(
-  id = c("ncd", "u5", "maternal", "uhc"),
-  log_scale = c(FALSE, TRUE, TRUE, FALSE),
-  dec = c(1, 1, 0, 0),
-  pct = c(TRUE, FALSE, FALSE, FALSE),
-  noun = c(
-    "the risk of premature deaths from noncommunicable diseases (ages 30 to 70)",
-    "under-five mortality",
-    "maternal mortality",
-    "the UHC service coverage index"
-  ),
-  per = c("%", "per 1,000 live births", "per 100,000 live births", "points"),
-  axis = c(
-    "Dying of an NCD at ages 30 to 70, %",
-    "Under-five deaths per 1,000 births (log scale)",
-    "Maternal deaths per 100,000 births (log scale)",
-    "UHC service coverage index (0 to 100)"
-  )
-)
-
-# We build slide 39 (annex A15) with spending in PPP, and the same slide in US$ for annex A2
-# (slide 26); without local currency there is the US$ slide only
-SLIDE5 <- list()
-versions <- if (LCU_MAIN) c("main", "annex") else "main"
-for (version in versions) {
-  ppp <- version == "main" && LCU_MAIN
-  health_fit <- if (ppp) HEALTH_PPP else HEALTH_USD
-  scatter <- health_fit$scatter
-  if (!isTRUE(health_fit$ready) || is.null(scatter)) {
-    message_text <- paste(
-      "Health spending and health outcomes are not published for enough countries in the same",
-      "year to make this comparison."
-    )
-    SLIDE5[[version]] <- list(values = c("Message" = message_text))
-    next
-  }
-
-  # The country's measures with their gap to the typical level in words: a ratio for the two
-  # mortality rates on a log scale ("23% lower than"), a difference in points for the others
-  own_measures <- health_fit$country$components |>
-    left_join(MEASURE_FORMAT, by = "id") |>
-    arrange(match(id, MEASURE_FORMAT$id)) |>
-    mutate(
-      ratio_words = paste0(
-        num(abs(ratio - 1) * 100, 0), "% ", ifelse(ratio < 1, "lower than", "higher than")
-      ),
-      points_words = paste(num(abs(gap), 1), "points", ifelse(gap >= 0, "above", "below")),
-      gap_label = ifelse(log_scale, ratio_words, points_words),
-      percentage_words = paste(
-        num(abs(gap), 1), "percentage points", ifelse(gap >= 0, "higher than", "lower than")
-      ),
-      gap_words = ifelse(log_scale | !pct, gap_label, percentage_words)
-    )
-
-  chart_notes <- c(
-    "Axis year" = paste0(if (ppp) "(PPP, log scale), " else "(log scale), ", scatter$year),
-    "Countries in the fit" = paste0("least-squares fit across ", scatter$n, " countries"),
-    "Figure year" = paste0("Each dot is a country, ", scatter$year)
-  )
-  if (is.null(scatter$country)) {
-    # a country without the charted measure: the chart of the other countries, and why
-    no_comparison <- paste(
-      "Health spending and outcomes are not published for the same year, so this profile cannot",
-      "be compared with the typical result at this spending level."
-    )
-    out <- c("Lead" = no_comparison, chart_notes)
-  } else {
-    charted <- own_measures[own_measures$id == scatter$measure, ]
-    unit_text <- case_when(
-      charted$pct ~ "%",
-      charted$id == "uhc" ~ "",
-      TRUE ~ paste0(" ", sub(" live births", "", charted$per))
-    )
-    value <- paste0(num(charted$value, charted$dec), unit_text)
-    typical <- paste0(num(charted$expected, charted$dec), if (charted$pct) "%" else "")
-    against <- if (identical(charted$verdict, "close")) {
-      paste0("close to the ", typical, " typical")
-    } else {
-      paste0(charted$gap_words, " the ", typical, " typical")
-    }
-    spending <- fmt_money(health_fit$country$spend, if (ppp) "Int$" else "US$")
-    countries_note <- case_when(
-      charted$pct & ppp ~ " (PPP)",
-      charted$pct ~ "",
-      ppp ~ paste0(" (PPP, ", scatter$n, " countries)"),
-      TRUE ~ paste0(" (", scatter$n, " countries)")
-    )
-    out <- c()
-    out["Lead"] <- paste0(
-      "In ", charted$year, ", ", charted$noun, " was ", value, ", ", against,
-      " of countries spending ",
-      spending, " per person on health", countries_note, "."
-    )
-    out["Gap label on the chart"] <- paste(charted$gap_label, "typical")
-    out <- c(out, chart_notes)
-    if (nrow(health_fit$peers) > 0) {
-      out["Comparators"] <- paste0("Dark dots: the ", nrow(health_fit$peers), " countries")
-    }
-
-    # The second sentence: coverage when it parts from the health score, else the weakest
-    # outcome, else the comparators that score higher
-    z <- health_fit$country$z
-    coverage <- own_measures[own_measures$id == "uhc", ]
-    scored_measures <- own_measures[own_measures$in_score & is.finite(own_measures$z), ]
-    weakest <- scored_measures[which.min(scored_measures$z), ]
-    coverage_parts <- nrow(coverage) > 0 && is.finite(coverage$z) && is.finite(z) &&
-      abs(coverage$z - z) >= 1
-    weakest_is_worse <- nrow(weakest) > 0 && identical(weakest$verdict, "worse") &&
-      weakest$id != scatter$measure
-    if (coverage_parts) {
-      out["Coverage"] <- paste0(
-        "the UHC service coverage index is ", num(coverage$value, 0), ", against ",
-        num(coverage$expected, 0), " typical at this spending level (", coverage$year, ")"
-      )
-    } else if (weakest_is_worse) {
-      out["Weakest outcome"] <- paste0(
-        weakest$gap_words, " the typical level (", weakest$year, ")"
-      )
-    } else if (nrow(health_fit$peers) > 0 && is.finite(z)) {
-      scored_peers <- health_fit$peers[is.finite(health_fit$peers$z), ]
-      if (nrow(scored_peers) > 0) {
-        how_many <- if (any(scored_peers$z > z)) "Of the " else "None of the "
-        out["Comparators scoring higher"] <- paste0(how_many, nrow(scored_peers), " countries")
-      }
-    }
-  }
-
-  # The figure: every country, the typical level at each spending level, the country's gap
-  # and its four comparators
-  charted_format <- MEASURE_FORMAT[MEASURE_FORMAT$id == scatter$measure, ]
-  lowest <- min(scatter$points$x) * 0.9
-  highest <- max(scatter$points$x) * 1.1
-  spending_grid <- exp(seq(log(lowest), log(highest), length.out = 100))
-  fitted_line <- scatter$fit$a + scatter$fit$b * log10(spending_grid)
-  is_mortality <- scatter$measure %in% c("ncd", "u5", "maternal")
-  curve <- data.frame(
-    x = spending_grid,
-    y = if (is_mortality) exp(fitted_line) else fitted_line
-  )
-  scatter_points <- mutate(scatter$points, peer = iso3 %in% health_fit$peers$iso)
+# The figure: every country's health score against its protection score, with the -0.5 lines
+if (nrow(gap_fit$points) > 0) {
+  scatter_points <- mutate(gap_fit$points, peer = iso %in% gap_fit$peers$iso)
   labels <- scatter_points |>
     filter(peer) |>
-    transmute(x, y, label = countries$label[match(iso3, ISOS)], face = "plain")
-  if (!is.null(scatter$country)) {
-    own_gap_label <- own_measures$gap_label[own_measures$id == scatter$measure]
-    own_label <- data.frame(
-      x = health_fit$country$spend,
-      y = scatter$country$value,
-      label = paste0(SHORT, "\n", own_gap_label, " typical"),
-      face = "bold"
-    )
-    labels <- bind_rows(labels, own_label)
-  }
-  noun <- charted_format$noun
-  noun_capitalised <- paste0(toupper(substr(noun, 1, 1)), substring(noun, 2))
-  x_title <- if (ppp) {
-    "Health spending per person, current international $ (PPP, log scale)"
-  } else {
-    "Health spending per person, current US$ (log scale)"
-  }
-  p <- ggplot(scatter_points, aes(x, y)) +
-    geom_point(aes(colour = peer, size = peer)) +
-    geom_line(data = curve, linetype = "dashed", colour = WB[["ink"]]) +
+    transmute(h, p, label = countries$label[match(iso, ISOS)], face = "plain")
+  corner_labels <- c(
+    paste("Health gap only:", counts[["health"]]),
+    paste("No gap:", counts[["neither"]]),
+    paste("Gap in both:", counts[["both"]]),
+    paste("Protection gap only:", counts[["protection"]])
+  )
+  p <- ggplot(scatter_points, aes(h, p)) +
+    annotate(
+      "rect",
+      xmin = -Inf, xmax = -0.5, ymin = -Inf, ymax = Inf,
+      fill = WB[["rust"]], alpha = 0.06
+    ) +
+    annotate(
+      "rect",
+      xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = -0.5,
+      fill = WB[["rust"]], alpha = 0.06
+    ) +
+    geom_vline(xintercept = -0.5, linetype = "dashed", colour = WB[["rust"]]) +
+    geom_hline(yintercept = -0.5, linetype = "dashed", colour = WB[["rust"]]) +
+    geom_point(aes(colour = peer), size = 1.8) +
     scale_colour_manual(
       values = c(`FALSE` = WB[["faint"]], `TRUE` = WB[["muted"]]),
       guide = "none"
     ) +
-    scale_size_manual(values = c(`FALSE` = 1.6, `TRUE` = 2.6), guide = "none") +
-    scale_x_log10(labels = scales::label_comma(accuracy = 1))
-  if (charted_format$log_scale) {
-    p <- p + scale_y_log10()
-  }
-  if (!is.null(scatter$country)) {
-    p <- p +
-      annotate(
-        "segment",
-        x = health_fit$country$spend, xend = health_fit$country$spend,
-        y = scatter$country$expected, yend = scatter$country$value,
-        colour = WB[["teal"]], linewidth = 1
-      ) +
-      annotate(
-        "point",
-        x = health_fit$country$spend, y = scatter$country$value,
-        colour = WB[["teal"]], size = 4
-      )
-  }
-  p <- p +
-    geom_text_repel(
-      data = labels,
-      aes(x, y, label = label, fontface = face),
-      family = "Open Sans", size = 3.3, colour = WB[["dark"]],
-      box.padding = 0.6, min.segment.length = 0, max.overlaps = Inf, seed = 1
+    annotate(
+      "text",
+      x = c(-Inf, Inf, -Inf, Inf), y = c(Inf, Inf, -Inf, -Inf),
+      hjust = c(-0.05, 1.05, -0.05, 1.05), vjust = c(1.5, 1.5, -0.8, -0.8),
+      label = corner_labels,
+      colour = c(WB[["rust"]], WB[["muted"]], WB[["rust"]], WB[["rust"]]),
+      family = "Open Sans", fontface = "bold", size = 3.4
     ) +
     labs(
-      title = paste0(noun_capitalised, ", ", scatter$year),
-      subtitle = paste0(
-        "Dashed: the level typical at each spending level (", scatter$n, " countries)"
+      title = "Health score against protection score",
+      subtitle = paste(
+        "Standard deviations from the level typical at each country's spending;",
+        "right and up are better"
       ),
-      x = x_title,
-      y = charted_format$axis
+      x = "Health score (right is better)",
+      y = "Protection score"
     ) +
     theme_deck()
-  SLIDE5[[version]] <- list(values = out, plot = p)
-}
-
-values <- SLIDE5$main$values
-if (!is.null(SLIDE5$main$plot) && !is.null(FALLBACK_NOTE)) {
-  values["Currency note"] <- FALLBACK_NOTE
-}
-slide_values[[SLOT[["q01"]]]] <- values
-knitr::kable(tibble::enframe(slide_values[[SLOT[["q01"]]]], name = "What the slide prints", value = "Value"))
-if (!is.null(SLIDE5$main$plot)) print(SLIDE5$main$plot)
-```
-
-## Annex A16. Does tax revenue reach the 15% of GDP threshold?
-
-*Does tax revenue reach 15% of GDP, the level identified for countries moving from low to middle income, and how does the government share of health spending differ above and below it?*
-
-The slide sets every country's tax revenue as a share of GDP (central government, World Development Indicators) against the government share of its current health spending, each country at its latest year with both values in the five years to the base year of the decomposition. A gold line marks the threshold of 15% of GDP identified by Choudhary, Ruch and Skrok (2024). The side text compares the median government share of the countries at or above the threshold with the median of those below it; the comparison is an association across countries, not an effect. A country with no tax revenue in the five years is named in the lead, and the comparison across countries stands without it. The slide has no money and so no US dollar copy.
-
-```{r slide-40-tax-threshold}
-F02_THRESHOLD <- 15 # tax revenue, % of GDP (Choudhary, Ruch and Skrok, 2024)
-F02_WINDOW <- 5 # years back from the base year in which a country's latest pair is taken
-f02_year <- if (isTRUE(ID$ready)) ID$year else MAX_YEAR
-
-# every country at its latest year with both tax revenue and the government share of current
-# health spending in the five years to the base year
-f02_points <- fin_wide |>
-  filter(year <= f02_year, year > f02_year - F02_WINDOW, is.finite(tax_gdp), is.finite(gghed_che), tax_gdp > 0) |>
-  group_by(iso3) |>
-  slice_max(year, n = 1) |>
-  ungroup() |>
-  transmute(iso3, x = tax_gdp, y = gghed_che, year, member = iso3 %in% INC_MEMBERS)
-f02_own <- f02_points[f02_points$iso3 == ISO, ]
-f02_above <- filter(f02_points, x >= F02_THRESHOLD)
-f02_below <- filter(f02_points, x < F02_THRESHOLD)
-f02_median_above <- if (nrow(f02_above) > 0) median(f02_above$y) else NA_real_
-f02_median_below <- if (nrow(f02_below) > 0) median(f02_below$y) else NA_real_
-# the income group's median tax revenue in the country's year, where the publication rule allows it
-f02_group_tax <- NA_real_
-tax_row <- filter(inc_stats, code == "tax_gdp", year == (if (nrow(f02_own) == 1) f02_own$year else f02_year), !suppressed)
-if (nrow(tax_row) == 1 && is.finite(tax_row$median)) f02_group_tax <- tax_row$median
-f02_ready <- nrow(f02_points) >= 20
-
-f02_pct <- function(x, digits = 1) num(x, digits, suffix = "%")
-out <- c(Title = "Does tax revenue reach the 15% of GDP threshold?")
-if (!f02_ready) {
-  out["Lead"] <- "Too few countries publish tax revenue and government health spending shares for comparison."
-  out["Message"] <- "Not available."
-} else {
-  typical <- if (is.finite(f02_median_above) && is.finite(f02_median_below)) {
-    paste0(
-      "where tax revenue reaches ", F02_THRESHOLD, "%, government typically pays <b>", f02_pct(f02_median_above, 0),
-      "</b> of current health spending, against <b>", f02_pct(f02_median_below, 0), "</b> below the threshold"
-    )
-  } else {
-    ""
+  if (is.finite(health_z) && is.finite(protection_z)) {
+    p <- p + annotate("point", x = health_z, y = protection_z, colour = WB[["teal"]], size = 4.5)
+    own_label <- data.frame(h = health_z, p = protection_z, label = SHORT, face = "bold")
+    labels <- bind_rows(labels, own_label)
   }
-  if (nrow(f02_own) == 0) {
-    shorter <- sub(" of current health spending", " of health spending", typical, fixed = TRUE)
-    wordings <- c(
-      paste0("Tax revenue for ", fx_sent(ISO), " is unavailable in the five years to ", f02_year, "; across countries, ", typical, "."),
-      paste0("Tax revenue for ", fx_sent(ISO), " is unavailable in the five years to ", f02_year, "; across countries, ", shorter, "."),
-      paste0("No tax revenue for ", fx_sent(ISO), " in the five years to ", f02_year, "; ", shorter, ".")
-    )
-    lead <- Find(lead_fits_two, wordings) %||% wordings[3]
-  } else {
-    gap <- f02_own$x - F02_THRESHOLD
-    position <- if (abs(gap) < 0.05) {
-      "at the threshold"
-    } else if (gap < 0) {
-      paste0(num(-gap, 1), " points below the ", F02_THRESHOLD, "% threshold")
-    } else {
-      paste0(num(gap, 1), " points above the ", F02_THRESHOLD, "% threshold")
-    }
-    wordings <- c(
-      paste0("Tax revenue was <b>", f02_pct(f02_own$x), "</b> of GDP in ", f02_own$year, ", ", position, "; ", typical, "."),
-      paste0(
-        "Tax revenue was <b>", f02_pct(f02_own$x), "</b> of GDP in ", f02_own$year, ", ", position, "; above ", F02_THRESHOLD,
-        "%, government typically pays <b>", f02_pct(f02_median_above, 0), "</b> of health spending; below the threshold, government typically pays <b>",
-        f02_pct(f02_median_below, 0), "</b>."
-      )
-    )
-    lead <- Find(lead_fits_two, wordings) %||% wordings[2]
-  }
-  out["Lead"] <- gsub("<[^>]+>", "", lead)
-  out["Left heading"] <- "Tax revenue and the government share of health spending"
-  out["Threshold label"] <- paste0(F02_THRESHOLD, "% of GDP")
-  out["Left note"] <- paste0(
-    "Each dot is a country, latest year ", f02_year - F02_WINDOW + 1, " to ", f02_year, "; darker dots are ", ADJ,
-    " countries. Tax revenue: central government."
+  p + geom_text_repel(
+    data = labels,
+    aes(h, p, label = label, fontface = face),
+    family = "Open Sans", size = 3.3, colour = WB[["dark"]],
+    box.padding = 0.6, min.segment.length = 0, max.overlaps = Inf, seed = 1
   )
-  out["Box title"] <- paste0("A threshold of ", F02_THRESHOLD, "% of GDP")
-  out["Box text"] <- paste0(
-    "Tax revenue of ", F02_THRESHOLD, "% of GDP is identified as a threshold for countries moving from low to middle income (Choudhary, Ruch and Skrok 2024)."
-  )
-  if (is.finite(f02_median_above)) {
-    out["Sentence, comparison"] <- paste0(
-      "Across ", nrow(f02_points), " countries, government pays a median ", f02_pct(f02_median_above, 0),
-      " of current health spending where tax revenue is at least ", F02_THRESHOLD, "% of GDP, and ",
-      f02_pct(f02_median_below, 0), " where tax revenue is lower."
-    )
-  }
-  if (nrow(f02_own) == 1) {
-    out["Sentence, country"] <- paste0(
-      "In ", fx_sent(ISO), ", government paid ", f02_pct(f02_own$y, 0), " of current health spending in ", f02_own$year,
-      if (is.finite(f02_group_tax)) {
-        paste0(", with tax revenue of ", f02_pct(f02_own$x), " of GDP against ", AN_ADJ, " ", ADJ, " median of ", f02_pct(f02_group_tax))
-      } else {
-        ""
-      },
-      "."
-    )
-  }
-  out["Source"] <- "World Bank World Development Indicators: tax revenue, % of GDP (central government); WHO Global Health Expenditure Database (2025 update); Choudhary, Ruch and Skrok (2024). World Bank income groups."
-}
-slide_values[[SLOT[["f02"]]]] <- out
-knitr::kable(tibble::enframe(slide_values[[SLOT[["f02"]]]], name = "What the slide prints", value = "Value"))
-
-# The figure: tax revenue against the government share of current health spending, the
-# threshold in gold, the country's group darker and the country marked
-if (f02_ready) {
-  x_sorted <- sort(f02_points$x)
-  x_max <- max(x_sorted[floor((length(x_sorted) - 1) * 0.98 + 0.5) + 1], f02_own$x, F02_THRESHOLD + 5, na.rm = TRUE)
-  p <- ggplot(filter(f02_points, x <= x_max, iso3 != ISO), aes(x, y, colour = member)) +
-    geom_point(size = 2) +
-    scale_colour_manual(values = c(`TRUE` = WB[["muted"]], `FALSE` = WB[["faint"]]), guide = "none") +
-    geom_vline(xintercept = F02_THRESHOLD, colour = WB[["gold"]], linetype = "dashed", linewidth = 0.8) +
-    annotate("text", x = F02_THRESHOLD + 0.4, y = 98, label = out[["Threshold label"]], hjust = 0, family = "Open Sans", colour = WB[["gold"]], size = 3.5) +
-    scale_x_continuous(limits = c(0, x_max)) +
-    scale_y_continuous(limits = c(0, 100)) +
-    labs(
-      title = "Tax revenue and the government share of health spending",
-      subtitle = paste0("Darker dots: ", ADJ, " countries; gold line: ", F02_THRESHOLD, "% of GDP"),
-      x = "Tax revenue, % of GDP", y = "Government, % of health spending"
-    ) +
-    theme_deck()
-  if (nrow(f02_own) == 1) {
-    p <- p +
-      geom_point(data = f02_own, colour = WB[["teal"]], size = 4.5) +
-      geom_text_repel(
-        data = mutate(f02_own, label = fx_name(ISO)), mapping = aes(x, y, label = label), family = "Open Sans",
-        fontface = "bold", size = 3.4, colour = WB[["dark"]], box.padding = 0.6, min.segment.length = 0, seed = 1,
-        inherit.aes = FALSE
-      )
-  }
-  print(p)
 }
 ```
 
@@ -6507,190 +5841,225 @@ slide_values[[16]] <- c(SHORT, paste(annex_numbers, annex_labels))
 knitr::kable(tibble::enframe(slide_values[[16]], name = "What the slide prints", value = "Value"))
 ```
 
-## 11. What is the main performance gap: health, financial protection, or both?
+## Annex A15. Are health outcomes commensurate with health spending?
 
-Health outcome performance and financial protection are jointly assessed using standardised deviations from cross-country expenditure benchmarks (slide 12 and annex slide 39). Higher values indicate more favourable performance on both axes. A score of -0.5 or lower identifies a deficit in the relevant dimension, separating countries into four groups: no deficit, health outcomes deficit only, financial protection deficit only, and deficits in both. Scores are based on PPP expenditure comparisons, but the underlying models and reference years may differ; consequently, the figure indicates the presence of relative deficits rather than providing a directly comparable measure of their magnitude.
+Slide 39 is the main version of this comparison; its US dollar copy, annex slide 26, reads the same build and follows with the other US dollar copies below. Premature mortality from noncommunicable diseases is compared with health expenditure per person, measured in PPP international dollars, across countries in `r if (isTRUE(HEALTH_PPP$ready)) HEALTH_PPP$cyear else "the benchmark year"`. The fitted relationship represents the mortality level typically observed at a given expenditure level. `r SHORT` is positioned relative to this benchmark and compared with four geographically relevant countries with similar spending. The accompanying composite score incorporates premature NCD, under-five, and maternal mortality. Countries below the mortality curve perform better than the cross-country benchmark at their expenditure level. These patterns are associations, not estimates of the causal effect of spending; NCD mortality estimates may also rely on statistical modelling where vital registration is incomplete.
 
-```{r slide-11-performance-gap}
-# The main slide uses the PPP scores, unless the country has a protection score only at
-# market exchange rates
-usd_protection_only <- is.finite(GAP_USD$protection$z) && !is.finite(GAP_PPP$protection$z)
-A1_PPP <- LCU_MAIN && isTRUE(HEALTH_PPP$ready) && !usd_protection_only
-gap_fit <- if (A1_PPP) GAP_PPP else GAP_USD
-health_fit <- if (A1_PPP) HEALTH_PPP else HEALTH_USD
-protection_fit <- if (A1_PPP) PROT_PPP else PROT_USD
-health_z <- gap_fit$health$z
-protection_z <- gap_fit$protection$z
-
-# scores print to two decimals with a sign; one that rounds to zero prints as 0.00
-health_text <- NULL
-if (is.finite(health_z)) {
-  health_text <- paste0("health ", num(health_z, 2, plus = TRUE), " (", gap_fit$health$year, ")")
-}
-protection_text <- NULL
-if (is.finite(protection_z)) {
-  protection_text <- paste0(
-    "protection ", num(protection_z, 2, plus = TRUE), " (survey ", gap_fit$protection$year, ")"
+```{r slide-39-health-for-spending}
+# How each measure is printed: decimals, a % sign, its name in the sentence, its unit and its
+# axis title
+MEASURE_FORMAT <- data.frame(
+  id = c("ncd", "u5", "maternal", "uhc"),
+  log_scale = c(FALSE, TRUE, TRUE, FALSE),
+  dec = c(1, 1, 0, 0),
+  pct = c(TRUE, FALSE, FALSE, FALSE),
+  noun = c(
+    "the risk of premature deaths from noncommunicable diseases (ages 30 to 70)",
+    "under-five mortality",
+    "maternal mortality",
+    "the UHC service coverage index"
+  ),
+  per = c("%", "per 1,000 live births", "per 100,000 live births", "points"),
+  axis = c(
+    "Dying of an NCD at ages 30 to 70, %",
+    "Under-five deaths per 1,000 births (log scale)",
+    "Maternal deaths per 100,000 births (log scale)",
+    "UHC service coverage index (0 to 100)"
   )
-}
-
-# why a score is missing
-if (is.na(protection_fit$country$measure)) {
-  no_protection <- "no household survey of health costs is published"
-} else if (!is.finite(protection_fit$country$spending)) {
-  no_protection <- paste0(
-    "the ", protection_fit$country$year,
-    " survey has no government health spending figure for its year"
-  )
-} else {
-  no_protection <- "too few countries have a survey to compare with"
-}
-if (!isTRUE(health_fit$ready)) {
-  no_health <- "too few countries publish spending and outcomes for the same year"
-} else {
-  no_health <- "fewer than two of premature NCD, under-five and maternal mortality are published"
-}
-
-out <- c()
-if (gap_fit$gap == "both") {
-  out["Lead"] <- paste0(
-    "A gap in both: ", health_text, " and ", protection_text, " are at least 0.5 standard",
-    " deviations below the level typical at the country's spending."
-  )
-} else if (gap_fit$gap == "health" && !is.null(protection_text)) {
-  out["Lead"] <- paste0(
-    "Health has the gap: ", health_text, " is below -0.5, while ", protection_text,
-    " is not."
-  )
-} else if (gap_fit$gap == "health") {
-  out["Lead"] <- paste0(
-    "The gap is in health (", health_text, "); financial protection has no score."
-  )
-} else if (gap_fit$gap == "protection" && !is.null(health_text)) {
-  out["Lead"] <- paste0(
-    "Financial protection has the gap: ", protection_text, " is below -0.5, while ",
-    health_text, " is not."
-  )
-} else if (gap_fit$gap == "protection") {
-  out["Lead"] <- paste0(
-    "The gap is in financial protection (", protection_text, "); health has no score."
-  )
-} else if (gap_fit$gap == "neither") {
-  out["Lead"] <- paste0(
-    "No gap: neither ", health_text, " nor ", protection_text, " is 0.5 standard deviations",
-    " or more below the level typical at the country's spending."
-  )
-} else if (!is.null(health_text)) {
-  # one score only, or none
-  health_words <- case_when(
-    health_z >= 0.5 ~ "better than typical",
-    health_z <= -0.5 ~ "worse than typical",
-    TRUE ~ "close to typical"
-  )
-  out["Lead"] <- paste0(
-    "Health is ", health_words, " (", health_text, "), but financial protection has no",
-    " score: ", no_protection, "."
-  )
-} else if (!is.null(protection_text)) {
-  protection_words <- case_when(
-    protection_z >= 0.5 ~ "stronger than typical",
-    protection_z <= -0.5 ~ "weaker than typical",
-    TRUE ~ "close to typical"
-  )
-  out["Lead"] <- paste0(
-    "Financial protection is ", protection_words, " (", protection_text,
-    "), but health has no score: ", no_health, "."
-  )
-} else {
-  out["Lead"] <- paste0(
-    "Neither score can be computed: for health, ", no_health, "; for protection, ",
-    no_protection, "."
-  )
-}
-counts <- gap_fit$counts
-if (counts[["n"]] > 0) {
-  out["Count: health gap only"] <- paste("Health gap only:", counts[["health"]])
-  out["Count: gap in both"] <- paste("Gap in both:", counts[["both"]])
-  out["Count: protection gap only"] <- paste("Protection gap only:", counts[["protection"]])
-  out["Count: no gap"] <- paste("No gap:", counts[["neither"]])
-}
-out["Countries with both scores"] <- paste0(
-  "Each dot is a country with both scores (", counts[["n"]], ")"
 )
-if (A1_PPP) {
-  out["Slides of the two fits"] <- paste0("(slides ", SLOT[["q01"]], " and ", SLOT[["q02"]], ")")
-}
-group_counts <- gap_fit$group_counts
-if (group_counts[["n"]] > 0) {
-  out["Income group"] <- paste0(
-    "Of ", group_counts[["n"]], " ", ADJ, " countries with both scores, ",
-    group_counts[["neither"]], " have no gap, ", group_counts[["health"]], " a health gap, ",
-    group_counts[["protection"]], " a protection gap and ", group_counts[["both"]], " both."
-  )
-}
-slide_values[[SLOT[["a1"]]]] <- out
-knitr::kable(tibble::enframe(slide_values[[SLOT[["a1"]]]], name = "What the slide prints", value = "Value"))
 
-# The figure: every country's health score against its protection score, with the -0.5 lines
-if (nrow(gap_fit$points) > 0) {
-  scatter_points <- mutate(gap_fit$points, peer = iso %in% gap_fit$peers$iso)
+# We build slide 39 (annex A15) with spending in PPP, and the same slide in US$ for annex A2
+# (slide 26); without local currency there is the US$ slide only
+SLIDE5 <- list()
+versions <- if (LCU_MAIN) c("main", "annex") else "main"
+for (version in versions) {
+  ppp <- version == "main" && LCU_MAIN
+  health_fit <- if (ppp) HEALTH_PPP else HEALTH_USD
+  scatter <- health_fit$scatter
+  if (!isTRUE(health_fit$ready) || is.null(scatter)) {
+    message_text <- paste(
+      "Health spending and health outcomes are not published for enough countries in the same",
+      "year to make this comparison."
+    )
+    SLIDE5[[version]] <- list(values = c("Message" = message_text))
+    next
+  }
+
+  # The country's measures with their gap to the typical level in words: a ratio for the two
+  # mortality rates on a log scale ("23% lower than"), a difference in points for the others
+  own_measures <- health_fit$country$components |>
+    left_join(MEASURE_FORMAT, by = "id") |>
+    arrange(match(id, MEASURE_FORMAT$id)) |>
+    mutate(
+      ratio_words = paste0(
+        num(abs(ratio - 1) * 100, 0), "% ", ifelse(ratio < 1, "lower than", "higher than")
+      ),
+      points_words = paste(num(abs(gap), 1), "points", ifelse(gap >= 0, "above", "below")),
+      gap_label = ifelse(log_scale, ratio_words, points_words),
+      percentage_words = paste(
+        num(abs(gap), 1), "percentage points", ifelse(gap >= 0, "higher than", "lower than")
+      ),
+      gap_words = ifelse(log_scale | !pct, gap_label, percentage_words)
+    )
+
+  chart_notes <- c(
+    "Axis year" = paste0(if (ppp) "(PPP, log scale), " else "(log scale), ", scatter$year),
+    "Countries in the fit" = paste0("least-squares fit across ", scatter$n, " countries"),
+    "Figure year" = paste0("Each dot is a country, ", scatter$year)
+  )
+  if (is.null(scatter$country)) {
+    # a country without the charted measure: the chart of the other countries, and why
+    no_comparison <- paste(
+      "Health spending and outcomes are not published for the same year, so this profile cannot",
+      "be compared with the typical result at this spending level."
+    )
+    out <- c("Lead" = no_comparison, chart_notes)
+  } else {
+    charted <- own_measures[own_measures$id == scatter$measure, ]
+    unit_text <- case_when(
+      charted$pct ~ "%",
+      charted$id == "uhc" ~ "",
+      TRUE ~ paste0(" ", sub(" live births", "", charted$per))
+    )
+    value <- paste0(num(charted$value, charted$dec), unit_text)
+    typical <- paste0(num(charted$expected, charted$dec), if (charted$pct) "%" else "")
+    against <- if (identical(charted$verdict, "close")) {
+      paste0("close to the ", typical, " typical")
+    } else {
+      paste0(charted$gap_words, " the ", typical, " typical")
+    }
+    spending <- fmt_money(health_fit$country$spend, if (ppp) "Int$" else "US$")
+    countries_note <- case_when(
+      charted$pct & ppp ~ " (PPP)",
+      charted$pct ~ "",
+      ppp ~ paste0(" (PPP, ", scatter$n, " countries)"),
+      TRUE ~ paste0(" (", scatter$n, " countries)")
+    )
+    out <- c()
+    out["Lead"] <- paste0(
+      "In ", charted$year, ", ", charted$noun, " was ", value, ", ", against,
+      " of countries spending ",
+      spending, " per person on health", countries_note, "."
+    )
+    out["Gap label on the chart"] <- paste(charted$gap_label, "typical")
+    out <- c(out, chart_notes)
+    if (nrow(health_fit$peers) > 0) {
+      out["Comparators"] <- paste0("Dark dots: the ", nrow(health_fit$peers), " countries")
+    }
+
+    # The second sentence: coverage when it parts from the health score, else the weakest
+    # outcome, else the comparators that score higher
+    z <- health_fit$country$z
+    coverage <- own_measures[own_measures$id == "uhc", ]
+    scored_measures <- own_measures[own_measures$in_score & is.finite(own_measures$z), ]
+    weakest <- scored_measures[which.min(scored_measures$z), ]
+    coverage_parts <- nrow(coverage) > 0 && is.finite(coverage$z) && is.finite(z) &&
+      abs(coverage$z - z) >= 1
+    weakest_is_worse <- nrow(weakest) > 0 && identical(weakest$verdict, "worse") &&
+      weakest$id != scatter$measure
+    if (coverage_parts) {
+      out["Coverage"] <- paste0(
+        "the UHC service coverage index is ", num(coverage$value, 0), ", against ",
+        num(coverage$expected, 0), " typical at this spending level (", coverage$year, ")"
+      )
+    } else if (weakest_is_worse) {
+      out["Weakest outcome"] <- paste0(
+        weakest$gap_words, " the typical level (", weakest$year, ")"
+      )
+    } else if (nrow(health_fit$peers) > 0 && is.finite(z)) {
+      scored_peers <- health_fit$peers[is.finite(health_fit$peers$z), ]
+      if (nrow(scored_peers) > 0) {
+        how_many <- if (any(scored_peers$z > z)) "Of the " else "None of the "
+        out["Comparators scoring higher"] <- paste0(how_many, nrow(scored_peers), " countries")
+      }
+    }
+  }
+
+  # The figure: every country, the typical level at each spending level, the country's gap
+  # and its four comparators
+  charted_format <- MEASURE_FORMAT[MEASURE_FORMAT$id == scatter$measure, ]
+  lowest <- min(scatter$points$x) * 0.9
+  highest <- max(scatter$points$x) * 1.1
+  spending_grid <- exp(seq(log(lowest), log(highest), length.out = 100))
+  fitted_line <- scatter$fit$a + scatter$fit$b * log10(spending_grid)
+  is_mortality <- scatter$measure %in% c("ncd", "u5", "maternal")
+  curve <- data.frame(
+    x = spending_grid,
+    y = if (is_mortality) exp(fitted_line) else fitted_line
+  )
+  scatter_points <- mutate(scatter$points, peer = iso3 %in% health_fit$peers$iso)
   labels <- scatter_points |>
     filter(peer) |>
-    transmute(h, p, label = countries$label[match(iso, ISOS)], face = "plain")
-  corner_labels <- c(
-    paste("Health gap only:", counts[["health"]]),
-    paste("No gap:", counts[["neither"]]),
-    paste("Gap in both:", counts[["both"]]),
-    paste("Protection gap only:", counts[["protection"]])
-  )
-  p <- ggplot(scatter_points, aes(h, p)) +
-    annotate(
-      "rect",
-      xmin = -Inf, xmax = -0.5, ymin = -Inf, ymax = Inf,
-      fill = WB[["rust"]], alpha = 0.06
-    ) +
-    annotate(
-      "rect",
-      xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = -0.5,
-      fill = WB[["rust"]], alpha = 0.06
-    ) +
-    geom_vline(xintercept = -0.5, linetype = "dashed", colour = WB[["rust"]]) +
-    geom_hline(yintercept = -0.5, linetype = "dashed", colour = WB[["rust"]]) +
-    geom_point(aes(colour = peer), size = 1.8) +
+    transmute(x, y, label = countries$label[match(iso3, ISOS)], face = "plain")
+  if (!is.null(scatter$country)) {
+    own_gap_label <- own_measures$gap_label[own_measures$id == scatter$measure]
+    own_label <- data.frame(
+      x = health_fit$country$spend,
+      y = scatter$country$value,
+      label = paste0(SHORT, "\n", own_gap_label, " typical"),
+      face = "bold"
+    )
+    labels <- bind_rows(labels, own_label)
+  }
+  noun <- charted_format$noun
+  noun_capitalised <- paste0(toupper(substr(noun, 1, 1)), substring(noun, 2))
+  x_title <- if (ppp) {
+    "Health spending per person, current international $ (PPP, log scale)"
+  } else {
+    "Health spending per person, current US$ (log scale)"
+  }
+  p <- ggplot(scatter_points, aes(x, y)) +
+    geom_point(aes(colour = peer, size = peer)) +
+    geom_line(data = curve, linetype = "dashed", colour = WB[["ink"]]) +
     scale_colour_manual(
       values = c(`FALSE` = WB[["faint"]], `TRUE` = WB[["muted"]]),
       guide = "none"
     ) +
-    annotate(
-      "text",
-      x = c(-Inf, Inf, -Inf, Inf), y = c(Inf, Inf, -Inf, -Inf),
-      hjust = c(-0.05, 1.05, -0.05, 1.05), vjust = c(1.5, 1.5, -0.8, -0.8),
-      label = corner_labels,
-      colour = c(WB[["rust"]], WB[["muted"]], WB[["rust"]], WB[["rust"]]),
-      family = "Open Sans", fontface = "bold", size = 3.4
+    scale_size_manual(values = c(`FALSE` = 1.6, `TRUE` = 2.6), guide = "none") +
+    scale_x_log10(labels = scales::label_comma(accuracy = 1))
+  if (charted_format$log_scale) {
+    p <- p + scale_y_log10()
+  }
+  if (!is.null(scatter$country)) {
+    p <- p +
+      annotate(
+        "segment",
+        x = health_fit$country$spend, xend = health_fit$country$spend,
+        y = scatter$country$expected, yend = scatter$country$value,
+        colour = WB[["teal"]], linewidth = 1
+      ) +
+      annotate(
+        "point",
+        x = health_fit$country$spend, y = scatter$country$value,
+        colour = WB[["teal"]], size = 4
+      )
+  }
+  p <- p +
+    geom_text_repel(
+      data = labels,
+      aes(x, y, label = label, fontface = face),
+      family = "Open Sans", size = 3.3, colour = WB[["dark"]],
+      box.padding = 0.6, min.segment.length = 0, max.overlaps = Inf, seed = 1
     ) +
     labs(
-      title = "Health score against protection score",
-      subtitle = paste(
-        "Standard deviations from the level typical at each country's spending;",
-        "right and up are better"
+      title = paste0(noun_capitalised, ", ", scatter$year),
+      subtitle = paste0(
+        "Dashed: the level typical at each spending level (", scatter$n, " countries)"
       ),
-      x = "Health score (right is better)",
-      y = "Protection score"
+      x = x_title,
+      y = charted_format$axis
     ) +
     theme_deck()
-  if (is.finite(health_z) && is.finite(protection_z)) {
-    p <- p + annotate("point", x = health_z, y = protection_z, colour = WB[["teal"]], size = 4.5)
-    own_label <- data.frame(h = health_z, p = protection_z, label = SHORT, face = "bold")
-    labels <- bind_rows(labels, own_label)
-  }
-  p + geom_text_repel(
-    data = labels,
-    aes(h, p, label = label, fontface = face),
-    family = "Open Sans", size = 3.3, colour = WB[["dark"]],
-    box.padding = 0.6, min.segment.length = 0, max.overlaps = Inf, seed = 1
-  )
+  SLIDE5[[version]] <- list(values = out, plot = p)
 }
+
+values <- SLIDE5$main$values
+if (!is.null(SLIDE5$main$plot) && !is.null(FALLBACK_NOTE)) {
+  values["Currency note"] <- FALLBACK_NOTE
+}
+slide_values[[SLOT[["q01"]]]] <- values
+knitr::kable(tibble::enframe(slide_values[[SLOT[["q01"]]]], name = "What the slide prints", value = "Value"))
+if (!is.null(SLIDE5$main$plot)) print(SLIDE5$main$plot)
 ```
 
 ## Annex A1. Decomposition of government health expenditure in US dollars
@@ -6809,6 +6178,637 @@ if (LCU_MAIN) {
   knitr::kable(tibble::enframe(slide_values[[23]], name = "What the slide prints", value = "Value"))
 }
 if (LCU_MAIN && !is.null(SLIDE15$annex$plot)) print(SLIDE15$annex$plot)
+```
+
+## Annex A11 to A14. Four outcomes against health spending
+
+*Does `r SHORT_NAME` achieve better maternal, tuberculosis, child-nutrition and child-survival results than countries spending as much on health?*
+
+Slides 35 to 38 repeat the logic of annex slide 39 for one outcome at a time: maternal mortality, tuberculosis incidence, child stunting and under-five mortality. Each outcome is set against current health spending per person in PPP international dollars on a log scale, with the least-squares line of the level typical at each spending level, the country marked with its gap to that line, and four comparators named. The line is fitted to the natural log of the rate on the base-10 log of spending, as on slide 39, except that every country publishing PPP spending takes part, because these slides have no US dollar copy. The fit year is the latest year at or before 2023 in which at least 150 countries publish spending, the outcome charted and at least two of premature NCD, under-five and maternal mortality; a country without a value that year is placed at its latest year within five years, against that year's line. Child stunting is measured in household surveys, and at most 52 countries report one in any year. Each country therefore enters with its latest survey in the ten years to 2023, paired with its health spending in the survey year at constant 2023 PPP, and the fit uses this pooled cross-section. A gap of 0.5 residual standard deviations or more marks better or worse than typical. The comparators are the four countries of the region (one million people or more where the country has that many) closest in log spending, filled from the income group where the region has fewer than four.
+
+```{r outcome-annex-helpers}
+# The measures of the four fits. log: the rate is fitted on its natural log; better is -1 where
+# lower is better; in_score: the measure enters the health score used to pick the country's year.
+OC_MEASURES <- tibble::tribble(
+  ~id, ~log, ~better, ~in_score,
+  "ncd", TRUE, -1, TRUE,
+  "u5", TRUE, -1, TRUE,
+  "maternal", TRUE, -1, TRUE,
+  "uhc", FALSE, 1, FALSE,
+  "tb", TRUE, -1, FALSE
+)
+# The four slides: how each prints (decimals, a % sign, the unit in the lead, the nouns, the axis
+# title, the notes under the chart), as the deck words them
+OC_SPECS <- list(
+  maternal = list(
+    title = "Maternal mortality and health spending", kind = "annual", dec = 0, pct = FALSE,
+    lead = "per 100,000 live births", noun = "maternal mortality", log = TRUE, fit_log = TRUE,
+    axis = "Maternal deaths per 100,000 births (log scale)",
+    say = "UN inter-agency estimates model maternal mortality where death registration is incomplete.",
+    src = "maternal mortality ratio (UN Maternal Mortality Estimation Inter-agency Group)"
+  ),
+  tb = list(
+    title = "Tuberculosis and health spending", kind = "annual", dec = 0, pct = FALSE,
+    lead = "per 100,000 people", noun = "tuberculosis incidence", log = TRUE, fit_log = TRUE,
+    axis = "New tuberculosis cases per 100,000 people (log scale)",
+    say = "WHO estimates tuberculosis incidence, including new and relapse cases that are never diagnosed or notified.",
+    src = "tuberculosis incidence (WHO Global Tuberculosis Programme)"
+  ),
+  stunting = list(
+    title = "Child stunting and health spending", kind = "survey", dec = 1, pct = TRUE,
+    lead = "", noun = "child stunting", lower = "child stunting", log = FALSE, fit_log = TRUE,
+    axis = "Children under five who are stunted, %", say = NULL,
+    src = "child stunting (UNICEF, WHO and World Bank Joint Child Malnutrition Estimates, country surveys)"
+  ),
+  u5 = list(
+    title = "Under-five mortality and health spending", kind = "annual", dec = 1, pct = FALSE,
+    lead = "per 1,000 live births", noun = "under-five mortality", log = TRUE, fit_log = TRUE,
+    axis = "Under-five deaths per 1,000 births (log scale)",
+    say = "UN inter-agency estimates model under-five mortality from surveys and death registration.",
+    src = "under-five mortality (UN Inter-agency Group for Child Mortality Estimation)"
+  )
+)
+OC_SURVEY_SPAN <- 10 # stunting: each country's latest survey in the ten years to 2023
+OC_MIN_FIT <- 100 # a fit needs at least 100 countries
+OC_BROAD <- 150 # a fit year needs at least 150 countries with the charted outcome and two others
+OC_FALLBACK <- 5 # a country's year may lie up to five years before the fit year
+OC_VERDICT_Z <- 0.5 # within 0.5 residual standard deviations is close to typical
+OC_N_PEERS <- 4
+
+# Health spending per person in current PPP international dollars, every country and year that
+# publishes it (the US$ figure is not required)
+oc_spend <- fin_wide |>
+  filter(is.finite(che_ppp_pc), che_ppp_pc > 0) |>
+  select(iso3, year, spend = che_ppp_pc)
+# the outcomes of the fits; a rate must be above zero to take its log
+oc_values <- outc |>
+  inner_join(OC_MEASURES, by = "id") |>
+  filter(is.finite(value), !log | value > 0) |>
+  select(iso3, year, id, value, log, better, in_score)
+
+# the least-squares line of one measure in one year (the outcome, on its natural log for the
+# rates, on the base-10 log of spending): intercept, slope, residual standard deviation, countries
+oc_fit_cache <- list()
+oc_fit_at <- function(year, measure) {
+  key <- paste(year, measure)
+  if (!is.null(oc_fit_cache[[key]])) {
+    return(oc_fit_cache[[key]])
+  }
+  points <- inner_join(
+    filter(oc_spend, year == !!year),
+    filter(oc_values, year == !!year, id == measure),
+    by = c("iso3", "year")
+  )
+  fit <- NULL
+  if (nrow(points) >= OC_MIN_FIT) {
+    y <- ifelse(points$log, log(points$value), points$value)
+    model <- lm(y ~ log10(points$spend))
+    fit <- list(a = unname(coef(model)[1]), b = unname(coef(model)[2]), sd = sigma(model), n = nrow(points), r2 = summary(model)$r.squared)
+  }
+  oc_fit_cache[[key]] <<- fit %||% FALSE
+  fit
+}
+oc_get_fit <- function(year, measure) {
+  fit <- oc_fit_at(year, measure)
+  if (isFALSE(fit)) NULL else fit
+}
+
+# The comparators: the region's countries (the country itself excluded) with spending and the
+# outcome, one million people or more when the country has that many, closest in log spending,
+# filled from the income group; ties broken by the ISO code
+oc_peers <- function(candidates, own_spend, own_year, pop_year_of) {
+  population <- function(iso, year) {
+    p <- fin_wide$pop[fin_wide$iso3 == iso & fin_wide$year == year]
+    if (length(p) == 1 && is.finite(p)) p else NA_real_
+  }
+  pop_of <- function(iso) {
+    year <- pop_year_of(iso)
+    p <- population(iso, year)
+    if (is.finite(p)) p else population(iso, year - 1)
+  }
+  own_pop <- pop_of(ISO)
+  big_only <- is.finite(own_pop) && own_pop >= 1000
+  candidates <- candidates |>
+    filter(iso3 != ISO) |>
+    mutate(
+      pop = vapply(iso3, pop_of, 0),
+      distance = abs(log10(x) - log10(own_spend))
+    ) |>
+    filter(!big_only | (is.finite(pop) & pop >= 1000)) |>
+    arrange(distance, iso3)
+  chosen <- head(filter(candidates, iso3 %in% REG_MEMBERS), OC_N_PEERS)
+  if (nrow(chosen) < OC_N_PEERS) {
+    fill_ins <- filter(candidates, iso3 %in% INC_MEMBERS, !iso3 %in% chosen$iso3)
+    chosen <- bind_rows(chosen, head(fill_ins, OC_N_PEERS - nrow(chosen)))
+  }
+  mutate(chosen, region = iso3 %in% REG_MEMBERS)
+}
+
+# One outcome of the four: the fit year, the country's year, its value against the typical level,
+# the comparators and the country's rank. The annual outcomes follow slide 39's fit; stunting
+# pools each country's latest survey.
+oc_build <- function(id) {
+  spec <- OC_SPECS[[id]]
+  if (spec$kind == "annual") oc_build_annual(id, spec) else oc_build_survey(id, spec)
+}
+# the z of an observation against a fit: positive when better than typical (lower is better for
+# all four outcomes)
+oc_z <- function(spec, fit, x, y) {
+  value <- if (spec$fit_log) log(y) else y
+  -(value - (fit$a + fit$b * log10(x))) / fit$sd
+}
+oc_verdict <- function(z) ifelse(!is.finite(z), NA_character_, ifelse(z >= OC_VERDICT_Z, "better", ifelse(z <= -OC_VERDICT_Z, "worse", "close")))
+oc_expected <- function(spec, fit, x) {
+  e <- fit$a + fit$b * log10(x)
+  if (spec$fit_log) exp(e) else e
+}
+
+oc_build_annual <- function(id, spec) {
+  measure_ids <- c("ncd", "u5", "maternal", "uhc", if (id == "tb") "tb")
+  scored_ids <- c("ncd", "u5", "maternal")
+  d <- list(ready = FALSE, spec = spec, id = id, year = NA, peers = data.frame())
+  # the fit year: the latest year with spending, the outcome and two scored outcomes for at least
+  # 150 countries
+  for (candidate in MAX_YEAR:2000) {
+    with_spending <- oc_spend$iso3[oc_spend$year == candidate]
+    have <- oc_values |>
+      filter(year == candidate, iso3 %in% with_spending) |>
+      group_by(iso3) |>
+      summarise(has_id = any(id == !!id), n_scored = sum(id %in% scored_ids))
+    if (sum(have$has_id & have$n_scored >= 2) >= OC_BROAD) {
+      d$year <- candidate
+      break
+    }
+  }
+  if (is.na(d$year)) {
+    return(d)
+  }
+  # the country's components in one year: each measure with a fit and a value
+  score_at <- function(iso, year) {
+    s <- oc_spend$spend[oc_spend$iso3 == iso & oc_spend$year == year]
+    if (length(s) != 1) {
+      return(NULL)
+    }
+    parts <- list()
+    for (mid in measure_ids) {
+      fit <- oc_get_fit(year, mid)
+      v <- oc_values[oc_values$iso3 == iso & oc_values$year == year & oc_values$id == mid, ]
+      if (is.null(fit) || nrow(v) != 1) next
+      m <- OC_MEASURES[OC_MEASURES$id == mid, ]
+      t <- if (m$log) log(v$value) else v$value
+      e <- fit$a + fit$b * log10(s)
+      z <- m$better * (t - e) / fit$sd
+      expected <- if (m$log) exp(e) else e
+      parts[[mid]] <- list(
+        id = mid, in_score = m$in_score, year = year, value = v$value, expected = expected,
+        gap = v$value - expected, ratio = if (m$log) v$value / expected else NA_real_, z = z, verdict = oc_verdict(z)
+      )
+    }
+    zs <- vapply(Filter(function(p) p$in_score, parts), function(p) p$z, 0)
+    list(year = year, spend = s, components = parts, z = if (length(zs) >= 2) mean(zs) else NA_real_)
+  }
+  best <- function(need) {
+    for (year in d$year:max(2000, d$year - OC_FALLBACK)) {
+      r <- score_at(ISO, year)
+      if (!is.null(r) && need(r)) {
+        return(r)
+      }
+    }
+    NULL
+  }
+  own <- best(function(r) is.finite(r$z)) %||% best(function(r) length(r$components) > 0)
+  cy <- if (!is.null(own)) own$year else d$year
+  d$ready <- TRUE
+  d$cyear <- cy
+  d$country <- list(spend = if (!is.null(own)) own$spend else NA_real_, components = if (!is.null(own)) own$components else list())
+  fit <- oc_get_fit(cy, id)
+  component <- d$country$components[[id]]
+  if (!is.null(fit)) {
+    points <- inner_join(
+      filter(oc_spend, year == cy),
+      filter(oc_values, year == cy, id == !!id),
+      by = c("iso3", "year")
+    ) |>
+      filter(iso3 != ISO) |>
+      transmute(iso3, x = spend, y = value)
+    d$scatter <- list(
+      year = cy, points = points, fit = fit, component = component,
+      n = nrow(points) + as.integer(!is.null(component))
+    )
+    if (!is.null(component)) {
+      ok <- inner_join(
+        filter(oc_spend, year == cy), filter(oc_values, year == cy, id == !!id), by = c("iso3", "year")
+      ) |>
+        transmute(iso3, x = spend, y = value)
+      d$peers <- oc_peers(ok, d$country$spend, cy, function(iso) cy)
+      d$peers$z <- oc_z(spec, fit, d$peers$x, d$peers$y)
+      zs <- oc_z(spec, fit, points$x, points$y)
+      d$zrank <- list(better = sum(zs > component$z, na.rm = TRUE), n = sum(is.finite(zs)))
+    }
+  }
+  d
+}
+
+oc_build_survey <- function(id, spec) {
+  y1 <- MAX_YEAR
+  y0 <- y1 - OC_SURVEY_SPAN + 1
+  # spending at constant 2023 PPP: constant 2023 US$ times the country's 2023 ratio of PPP to
+  # US$ spending
+  ratio_2023 <- fin_wide |>
+    filter(year == BASE, is.finite(che_ppp_pc), is.finite(che_pc_usd), che_ppp_pc > 0, che_pc_usd > 0) |>
+    transmute(iso3, factor = che_ppp_pc / che_pc_usd)
+  constant_ppp <- fin_wide |>
+    filter(is.finite(che_usd2023_pc), che_usd2023_pc > 0) |>
+    inner_join(ratio_2023, by = "iso3") |>
+    transmute(iso3, year, x = che_usd2023_pc * factor)
+  surveys <- outc |>
+    filter(id == !!id, is.finite(value), value > 0, year <= y1)
+  rows <- surveys |>
+    filter(year >= y0) |>
+    inner_join(constant_ppp, by = c("iso3", "year")) |>
+    group_by(iso3) |>
+    slice_max(year, n = 1) |>
+    ungroup() |>
+    transmute(iso3, year, x, y = value)
+  d <- list(
+    ready = FALSE, spec = spec, id = id, y0 = y0, y1 = y1, year = NA, peers = data.frame(),
+    surveys = filter(surveys, iso3 == ISO) |> arrange(year)
+  )
+  if (nrow(rows) < OC_MIN_FIT) {
+    return(d)
+  }
+  model <- lm(log(rows$y) ~ log10(rows$x))
+  fit <- list(a = unname(coef(model)[1]), b = unname(coef(model)[2]), sd = sigma(model), n = nrow(rows), r2 = summary(model)$r.squared)
+  me <- rows[rows$iso3 == ISO, ]
+  d$ready <- TRUE
+  d$year <- paste(y0, "to", y1)
+  d$cyear <- if (nrow(me) == 1) me$year else NA
+  points <- filter(rows, iso3 != ISO)
+  component <- NULL
+  if (nrow(me) == 1) {
+    z <- oc_z(spec, fit, me$x, me$y)
+    expected <- oc_expected(spec, fit, me$x)
+    component <- list(
+      id = id, year = me$year, value = me$y, expected = expected, gap = me$y - expected,
+      ratio = NA_real_, z = z, verdict = oc_verdict(z)
+    )
+    d$country <- list(spend = me$x, components = setNames(list(component), id))
+    survey_year <- setNames(rows$year, rows$iso3)
+    d$peers <- oc_peers(rows |> transmute(iso3, x, y), me$x, me$year, function(iso) unname(survey_year[iso]))
+    d$peers$year <- survey_year[d$peers$iso3]
+    d$peers$z <- oc_z(spec, fit, d$peers$x, d$peers$y)
+  }
+  d$scatter <- list(
+    year = d$year, points = points, fit = fit, component = component, n = nrow(points) + as.integer(!is.null(component))
+  )
+  if (!is.null(component)) {
+    zs <- oc_z(spec, fit, points$x, points$y)
+    d$zrank <- list(better = sum(zs > component$z, na.rm = TRUE), n = sum(is.finite(zs)))
+  }
+  d
+}
+
+# the gap to the typical level in the measure's own terms: a ratio on a log scale ("23% higher
+# than"), a difference in points otherwise
+oc_gap_words <- function(spec, component) {
+  if (spec$log) {
+    r <- abs(component$ratio - 1) * 100
+    direction <- if (component$ratio < 1) "lower than" else "higher than"
+    list(short = paste0(num(r, 0), "% ", if (component$ratio < 1) "lower" else "higher"), rel = paste0(num(r, 0), "% ", direction), label = paste0(num(r, 0), "% ", direction))
+  } else {
+    g <- num(abs(component$gap), 1)
+    if (spec$pct) {
+      list(
+        short = paste0(g, " points ", if (component$gap >= 0) "above" else "below"),
+        rel = paste0(g, " percentage points ", if (component$gap >= 0) "higher than" else "lower than"), label = NULL
+      )
+    } else {
+      list(short = paste0(g, " points ", if (component$gap >= 0) "above" else "below"), rel = paste0(g, " points ", if (component$gap >= 0) "above" else "below"), label = NULL)
+    }
+  }
+}
+oc_fmt <- function(spec, x) paste0(num(x, spec$dec), if (spec$pct) "%" else "")
+OC_VERDICT_WORDS <- c(better = "better than typical", worse = "worse than typical", close = "close to typical")
+# a list "a, b and c"
+oc_list <- function(items) knitr::combine_words(items, oxford_comma = FALSE)
+
+# The slide's printed values and its figure, for one outcome
+oc_slide <- function(id) {
+  d <- oc_build(id)
+  spec <- d$spec
+  out <- c()
+  component <- d$scatter$component
+  if (!isTRUE(d$ready) || is.null(component)) {
+    why <- if (is.null(d$scatter)) {
+      paste0(
+        paste0(toupper(substr(spec$noun, 1, 1)), substring(spec$noun, 2)),
+        " and health spending are not published for enough countries in the same ",
+        if (spec$kind == "survey") "decade" else "year", " to draw this comparison."
+      )
+    } else {
+      paste0(
+        paste0(toupper(substr(spec$noun, 1, 1)), substring(spec$noun, 2)), " is not published for ", SHORT_NAME,
+        " together with its health spending ",
+        if (spec$kind == "survey") paste0("in a survey from ", d$y0, " to ", d$y1) else paste0("for ", d$cyear %||% d$year, " or the five years before"),
+        ", so it cannot be placed among countries spending as much on health."
+      )
+    }
+    out["Lead"] <- why
+    last <- if (spec$kind == "survey" && !is.null(d$surveys) && nrow(d$surveys) > 0) d$surveys[nrow(d$surveys), ] else NULL
+    out["Message"] <- if (!is.null(last)) {
+      paste0(
+        "Not available. The latest survey for ", SHORT_NAME, " is from ", last$year,
+        if (last$year >= d$y0) ", a year with no health spending at constant 2023 PPP" else "", "."
+      )
+    } else {
+      "Not available."
+    }
+    return(list(values = out, data = d, plot = NULL))
+  }
+  gap <- oc_gap_words(spec, component)
+  value_text <- paste0(oc_fmt(spec, component$value), if (nzchar(spec$lead)) paste0(" ", spec$lead) else "")
+  expected_text <- oc_fmt(spec, component$expected)
+  relation <- if (component$verdict == "close") {
+    paste0("close to the ", expected_text, " typical")
+  } else {
+    paste0("<b>", gap$rel, "</b> the ", expected_text, " typical")
+  }
+  when <- if (spec$kind == "survey") paste0("In ", component$year, " (latest survey)") else paste0("In ", component$year)
+  spending <- fmt_money(d$country$spend, "Int$")
+  tails <- if (spec$kind == "survey") {
+    c(paste0(" (constant 2023 PPP, ", d$scatter$n, " countries)"), " (constant 2023 PPP)", "")
+  } else {
+    c(paste0(" (PPP, ", d$scatter$n, " countries)"), " (PPP)", "")
+  }
+  lead <- ""
+  for (tail_text in tails) {
+    lead <- paste0(
+      when, ", ", spec$noun, " was <b>", value_text, "</b>, ", relation, " of countries spending <b>", spending,
+      "</b> per person on health", tail_text, "."
+    )
+    if (lead_fits(lead) || tail_text == "") break
+  }
+  out["Lead"] <- gsub("<[^>]+>", "", lead)
+  out["Y axis"] <- spec$axis
+  out["X axis"] <- if (spec$kind == "survey") {
+    "Health spending per person in the survey year, constant 2023 Int$ (PPP, log scale)"
+  } else {
+    paste0("Health spending per person, current international $ (PPP, log scale), ", d$scatter$year)
+  }
+  out["Gap label"] <- paste(gap$label %||% gap$short, "typical")
+  out["Note"] <- paste0(
+    if (spec$kind == "survey") {
+      paste0("Each dot is a country's latest survey, ", d$y0, " to ", d$y1, ". Dashed line: typical outcomes at each spending level (fit across ", d$scatter$n, " countries), ")
+    } else {
+      paste0("Each dot is a country, ", d$scatter$year, ", spending in PPP. Dashed line: typical outcomes at each spending level (fit across ", d$scatter$n, " countries), ")
+    },
+    "an association, not an effect of spending. ",
+    if (nrow(d$peers) > 0) {
+      paste0(
+        "Dark dots: the ", nrow(d$peers), " countries ", if (all(d$peers$region)) "of the region" else "of the region or income group",
+        " closest in spending."
+      )
+    } else {
+      ""
+    }
+  )
+  verdict_sentence <- paste0(
+    "At this spending level, ", poss(SHORT_NAME), " ", spec$noun, " is ", OC_VERDICT_WORDS[[component$verdict]], "."
+  )
+  if (!is.null(d$zrank)) {
+    verdict_sentence <- paste0(
+      verdict_sentence, " Relative to health spending per person, ", d$zrank$better, " of ", d$zrank$n,
+      " other countries do better."
+    )
+  }
+  out["Sentence, verdict"] <- verdict_sentence
+  with_value <- filter(d$peers, is.finite(y))
+  if (nrow(with_value) > 0) {
+    where <- if (all(d$peers$region)) " of the region" else ""
+    lower <- with_value |> filter(y < component$value)
+    lower_items <- paste0(pu_sent(lower$iso3), " (", oc_fmt(spec, lower$y), ")")
+    lower_name <- spec$lower %||% spec$noun
+    out["Sentence, peers"] <- if (nrow(lower) == 0) {
+      paste0("None of the ", nrow(with_value), " countries", where, " closest in spending has lower ", lower_name, " than ", SHORT_NAME, ".")
+    } else if (nrow(lower) == nrow(with_value)) {
+      paste0("All ", nrow(with_value), " countries", where, " closest in spending have lower ", lower_name, ": ", oc_list(lower_items), ".")
+    } else {
+      paste0(
+        "Of the ", nrow(with_value), " countries", where, " closest in spending, ", oc_list(lower_items), " ",
+        if (nrow(lower) == 1) "has" else "have", " lower ", lower_name, "."
+      )
+    }
+  }
+  out["Sentence, data"] <- spec$say %||% paste0(
+    "Household surveys measure stunting; the latest survey for ", SHORT_NAME, " is from ", d$cyear, "."
+  )
+  out["Source"] <- paste0(
+    "WHO, Global Health Expenditure Database (2025 update): health spending per person in PPP. World Bank, World Development Indicators: ",
+    spec$src, "."
+  )
+
+  # The figure: every country at its spending, the line typical at each spending level, the
+  # country with its gap to that line, and the comparators darker
+  fit <- d$scatter$fit
+  points <- d$scatter$points
+  grid <- 10^seq(log10(min(points$x, d$country$spend) * 0.9), log10(max(points$x, d$country$spend) * 1.1), length.out = 80)
+  curve <- tibble(x = grid, y = oc_expected(spec, fit, grid))
+  p <- ggplot(points, aes(x, y)) +
+    geom_point(colour = WB[["faint"]], size = 1.8) +
+    geom_point(data = filter(points, iso3 %in% d$peers$iso3), colour = WB[["muted"]], size = 2.6) +
+    geom_line(data = curve, linetype = "dashed", colour = WB[["ink"]]) +
+    annotate("segment", x = d$country$spend, xend = d$country$spend, y = component$expected, yend = component$value, colour = WB[["teal"]], linewidth = 1) +
+    annotate("point", x = d$country$spend, y = component$value, colour = WB[["teal"]], size = 4) +
+    geom_text_repel(
+      data = bind_rows(
+        tibble(x = d$country$spend, y = component$value, label = paste0(pu_short(ISO, 20), "\n", out[["Gap label"]]), face = "bold"),
+        tibble(x = d$peers$x, y = d$peers$y, label = fx_name(d$peers$iso3), face = "plain")
+      ),
+      aes(label = label, fontface = face), family = "Open Sans", size = 3.3, colour = WB[["dark"]],
+      box.padding = 0.6, min.segment.length = 0, max.overlaps = Inf, seed = 1
+    ) +
+    scale_x_log10(labels = scales::label_comma(accuracy = 1)) +
+    labs(title = spec$title, subtitle = "Dashed: the level typical at each spending level", x = out[["X axis"]], y = spec$axis) +
+    theme_deck()
+  p <- if (spec$log) p + scale_y_log10(labels = scales::label_comma(accuracy = 1)) else p
+  list(values = out, data = d, plot = p)
+}
+OC <- list()
+for (id in c("maternal", "tb", "stunting", "u5")) {
+  OC[[id]] <- oc_slide(id)
+}
+```
+
+### Annex A11. Maternal mortality and health spending
+
+```{r slide-35-annex-a11-maternal}
+# Maternal mortality against health spending per person in PPP (slide 35)
+slide_values[[SLOT[["o01"]]]] <- OC$maternal$values
+knitr::kable(tibble::enframe(slide_values[[SLOT[["o01"]]]], name = "What the slide prints", value = "Value"))
+if (!is.null(OC$maternal$plot)) print(OC$maternal$plot)
+```
+
+### Annex A12. Tuberculosis and health spending
+
+```{r slide-36-annex-a12-tuberculosis}
+# Tuberculosis incidence against health spending per person in PPP (slide 36)
+slide_values[[SLOT[["o02"]]]] <- OC$tb$values
+knitr::kable(tibble::enframe(slide_values[[SLOT[["o02"]]]], name = "What the slide prints", value = "Value"))
+if (!is.null(OC$tb$plot)) print(OC$tb$plot)
+```
+
+### Annex A13. Child stunting and health spending
+
+```{r slide-37-annex-a13-stunting}
+# Child stunting against health spending per person at constant 2023 PPP (slide 37)
+slide_values[[SLOT[["o03"]]]] <- OC$stunting$values
+knitr::kable(tibble::enframe(slide_values[[SLOT[["o03"]]]], name = "What the slide prints", value = "Value"))
+if (!is.null(OC$stunting$plot)) print(OC$stunting$plot)
+```
+
+### Annex A14. Under-five mortality and health spending
+
+```{r slide-38-annex-a14-under-five}
+# Under-five mortality against health spending per person in PPP (slide 38)
+slide_values[[SLOT[["o04"]]]] <- OC$u5$values
+knitr::kable(tibble::enframe(slide_values[[SLOT[["o04"]]]], name = "What the slide prints", value = "Value"))
+if (!is.null(OC$u5$plot)) print(OC$u5$plot)
+```
+
+## Annex A16. Does tax revenue reach the 15% of GDP threshold?
+
+*Does tax revenue reach 15% of GDP, the level identified for countries moving from low to middle income, and how does the government share of health spending differ above and below it?*
+
+The slide sets every country's tax revenue as a share of GDP (central government, World Development Indicators) against the government share of its current health spending, each country at its latest year with both values in the five years to the base year of the decomposition. A gold line marks the threshold of 15% of GDP identified by Choudhary, Ruch and Skrok (2024). The side text compares the median government share of the countries at or above the threshold with the median of those below it; the comparison is an association across countries, not an effect. A country with no tax revenue in the five years is named in the lead, and the comparison across countries stands without it. The slide has no money and so no US dollar copy.
+
+```{r slide-40-tax-threshold}
+F02_THRESHOLD <- 15 # tax revenue, % of GDP (Choudhary, Ruch and Skrok, 2024)
+F02_WINDOW <- 5 # years back from the base year in which a country's latest pair is taken
+f02_year <- if (isTRUE(ID$ready)) ID$year else MAX_YEAR
+
+# every country at its latest year with both tax revenue and the government share of current
+# health spending in the five years to the base year
+f02_points <- fin_wide |>
+  filter(year <= f02_year, year > f02_year - F02_WINDOW, is.finite(tax_gdp), is.finite(gghed_che), tax_gdp > 0) |>
+  group_by(iso3) |>
+  slice_max(year, n = 1) |>
+  ungroup() |>
+  transmute(iso3, x = tax_gdp, y = gghed_che, year, member = iso3 %in% INC_MEMBERS)
+f02_own <- f02_points[f02_points$iso3 == ISO, ]
+f02_above <- filter(f02_points, x >= F02_THRESHOLD)
+f02_below <- filter(f02_points, x < F02_THRESHOLD)
+f02_median_above <- if (nrow(f02_above) > 0) median(f02_above$y) else NA_real_
+f02_median_below <- if (nrow(f02_below) > 0) median(f02_below$y) else NA_real_
+# the income group's median tax revenue in the country's year, where the publication rule allows it
+f02_group_tax <- NA_real_
+tax_row <- filter(inc_stats, code == "tax_gdp", year == (if (nrow(f02_own) == 1) f02_own$year else f02_year), !suppressed)
+if (nrow(tax_row) == 1 && is.finite(tax_row$median)) f02_group_tax <- tax_row$median
+f02_ready <- nrow(f02_points) >= 20
+
+f02_pct <- function(x, digits = 1) num(x, digits, suffix = "%")
+out <- c(Title = "Does tax revenue reach the 15% of GDP threshold?")
+if (!f02_ready) {
+  out["Lead"] <- "Too few countries publish tax revenue and government health spending shares for comparison."
+  out["Message"] <- "Not available."
+} else {
+  typical <- if (is.finite(f02_median_above) && is.finite(f02_median_below)) {
+    paste0(
+      "where tax revenue reaches ", F02_THRESHOLD, "%, government typically pays <b>", f02_pct(f02_median_above, 0),
+      "</b> of current health spending, against <b>", f02_pct(f02_median_below, 0), "</b> below the threshold"
+    )
+  } else {
+    ""
+  }
+  if (nrow(f02_own) == 0) {
+    shorter <- sub(" of current health spending", " of health spending", typical, fixed = TRUE)
+    wordings <- c(
+      paste0("Tax revenue for ", fx_sent(ISO), " is unavailable in the five years to ", f02_year, "; across countries, ", typical, "."),
+      paste0("Tax revenue for ", fx_sent(ISO), " is unavailable in the five years to ", f02_year, "; across countries, ", shorter, "."),
+      paste0("No tax revenue for ", fx_sent(ISO), " in the five years to ", f02_year, "; ", shorter, ".")
+    )
+    lead <- Find(lead_fits_two, wordings) %||% wordings[3]
+  } else {
+    gap <- f02_own$x - F02_THRESHOLD
+    position <- if (abs(gap) < 0.05) {
+      "at the threshold"
+    } else if (gap < 0) {
+      paste0(num(-gap, 1), " points below the ", F02_THRESHOLD, "% threshold")
+    } else {
+      paste0(num(gap, 1), " points above the ", F02_THRESHOLD, "% threshold")
+    }
+    wordings <- c(
+      paste0("Tax revenue was <b>", f02_pct(f02_own$x), "</b> of GDP in ", f02_own$year, ", ", position, "; ", typical, "."),
+      paste0(
+        "Tax revenue was <b>", f02_pct(f02_own$x), "</b> of GDP in ", f02_own$year, ", ", position, "; above ", F02_THRESHOLD,
+        "%, government typically pays <b>", f02_pct(f02_median_above, 0), "</b> of health spending; below the threshold, government typically pays <b>",
+        f02_pct(f02_median_below, 0), "</b>."
+      )
+    )
+    lead <- Find(lead_fits_two, wordings) %||% wordings[2]
+  }
+  out["Lead"] <- gsub("<[^>]+>", "", lead)
+  out["Left heading"] <- "Tax revenue and the government share of health spending"
+  out["Threshold label"] <- paste0(F02_THRESHOLD, "% of GDP")
+  out["Left note"] <- paste0(
+    "Each dot is a country, latest year ", f02_year - F02_WINDOW + 1, " to ", f02_year, "; darker dots are ", ADJ,
+    " countries. Tax revenue: central government."
+  )
+  out["Box title"] <- paste0("A threshold of ", F02_THRESHOLD, "% of GDP")
+  out["Box text"] <- paste0(
+    "Tax revenue of ", F02_THRESHOLD, "% of GDP is identified as a threshold for countries moving from low to middle income (Choudhary, Ruch and Skrok 2024)."
+  )
+  if (is.finite(f02_median_above)) {
+    out["Sentence, comparison"] <- paste0(
+      "Across ", nrow(f02_points), " countries, government pays a median ", f02_pct(f02_median_above, 0),
+      " of current health spending where tax revenue is at least ", F02_THRESHOLD, "% of GDP, and ",
+      f02_pct(f02_median_below, 0), " where tax revenue is lower."
+    )
+  }
+  if (nrow(f02_own) == 1) {
+    out["Sentence, country"] <- paste0(
+      "In ", fx_sent(ISO), ", government paid ", f02_pct(f02_own$y, 0), " of current health spending in ", f02_own$year,
+      if (is.finite(f02_group_tax)) {
+        paste0(", with tax revenue of ", f02_pct(f02_own$x), " of GDP against ", AN_ADJ, " ", ADJ, " median of ", f02_pct(f02_group_tax))
+      } else {
+        ""
+      },
+      "."
+    )
+  }
+  out["Source"] <- "World Bank World Development Indicators: tax revenue, % of GDP (central government); WHO Global Health Expenditure Database (2025 update); Choudhary, Ruch and Skrok (2024). World Bank income groups."
+}
+slide_values[[SLOT[["f02"]]]] <- out
+knitr::kable(tibble::enframe(slide_values[[SLOT[["f02"]]]], name = "What the slide prints", value = "Value"))
+
+# The figure: tax revenue against the government share of current health spending, the
+# threshold in gold, the country's group darker and the country marked
+if (f02_ready) {
+  x_sorted <- sort(f02_points$x)
+  x_max <- max(x_sorted[floor((length(x_sorted) - 1) * 0.98 + 0.5) + 1], f02_own$x, F02_THRESHOLD + 5, na.rm = TRUE)
+  p <- ggplot(filter(f02_points, x <= x_max, iso3 != ISO), aes(x, y, colour = member)) +
+    geom_point(size = 2) +
+    scale_colour_manual(values = c(`TRUE` = WB[["muted"]], `FALSE` = WB[["faint"]]), guide = "none") +
+    geom_vline(xintercept = F02_THRESHOLD, colour = WB[["gold"]], linetype = "dashed", linewidth = 0.8) +
+    annotate("text", x = F02_THRESHOLD + 0.4, y = 98, label = out[["Threshold label"]], hjust = 0, family = "Open Sans", colour = WB[["gold"]], size = 3.5) +
+    scale_x_continuous(limits = c(0, x_max)) +
+    scale_y_continuous(limits = c(0, 100)) +
+    labs(
+      title = "Tax revenue and the government share of health spending",
+      subtitle = paste0("Darker dots: ", ADJ, " countries; gold line: ", F02_THRESHOLD, "% of GDP"),
+      x = "Tax revenue, % of GDP", y = "Government, % of health spending"
+    ) +
+    theme_deck()
+  if (nrow(f02_own) == 1) {
+    p <- p +
+      geom_point(data = f02_own, colour = WB[["teal"]], size = 4.5) +
+      geom_text_repel(
+        data = mutate(f02_own, label = fx_name(ISO)), mapping = aes(x, y, label = label), family = "Open Sans",
+        fontface = "bold", size = 3.4, colour = WB[["dark"]], box.padding = 0.6, min.segment.length = 0, seed = 1,
+        inherit.aes = FALSE
+      )
+  }
+  print(p)
+}
 ```
 
 # Validation and consistency checks
