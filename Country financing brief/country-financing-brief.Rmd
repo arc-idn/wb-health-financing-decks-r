@@ -2395,11 +2395,11 @@ if (!is.null(country_change)) {
 }
 ```
 
-## 5. Are health outcomes commensurate with health spending?
+## Annex A15. Are health outcomes commensurate with health spending?
 
 Premature mortality from noncommunicable diseases is compared with health expenditure per person, measured in PPP international dollars, across countries in `r if (isTRUE(HEALTH_PPP$ready)) HEALTH_PPP$cyear else "the benchmark year"`. The fitted relationship represents the mortality level typically observed at a given expenditure level. `r SHORT` is positioned relative to this benchmark and compared with four geographically relevant countries with similar spending. The accompanying composite score incorporates premature NCD, under-five, and maternal mortality. Countries below the mortality curve perform better than the cross-country benchmark at their expenditure level. These patterns are associations, not estimates of the causal effect of spending; NCD mortality estimates may also rely on statistical modelling where vital registration is incomplete.
 
-```{r slide-05-health-for-spending}
+```{r slide-39-health-for-spending}
 # How each measure is printed: decimals, a % sign, its name in the sentence, its unit and its
 # axis title
 MEASURE_FORMAT <- data.frame(
@@ -2422,8 +2422,8 @@ MEASURE_FORMAT <- data.frame(
   )
 )
 
-# We build slide 5 with spending in PPP, and the same slide in US$ for annex A3 (slide 19);
-# without local currency there is the US$ slide only
+# We build slide 39 (annex A15) with spending in PPP, and the same slide in US$ for annex A2
+# (slide 26); without local currency there is the US$ slide only
 SLIDE5 <- list()
 versions <- if (LCU_MAIN) c("main", "annex") else "main"
 for (version in versions) {
@@ -2464,8 +2464,8 @@ for (version in versions) {
   if (is.null(scatter$country)) {
     # a country without the charted measure: the chart of the other countries, and why
     no_comparison <- paste(
-      "Health spending and health outcomes are not both published for the same year, so",
-      "results cannot be compared with what countries at this spending level typically show."
+      "Health spending and outcomes are not published for the same year, so this profile cannot",
+      "be compared with the typical result at this spending level."
     )
     out <- c("Lead" = no_comparison, chart_notes)
   } else {
@@ -2513,8 +2513,8 @@ for (version in versions) {
       weakest$id != scatter$measure
     if (coverage_parts) {
       out["Coverage"] <- paste0(
-        "the UHC index is ", num(coverage$value, 0), ", against ", num(coverage$expected, 0),
-        " typical at this spending (", coverage$year, ")"
+        "the UHC service coverage index is ", num(coverage$value, 0), ", against ",
+        num(coverage$expected, 0), " typical at this spending level (", coverage$year, ")"
       )
     } else if (weakest_is_worse) {
       out["Weakest outcome"] <- paste0(
@@ -4763,7 +4763,7 @@ TEMPLATE <- c(
   "dashed line = 100%", "25th to 75th percentile", "CC[ A-Z-]* [0-9.]+", "160 times",
   "\\(-0\\.13\\)", "age 75", "(?i)scenario [12]", "WHO threshold of 4\\.45", "-0\\.5",
   "0\\.5 standard deviations", "1\u00d7", "\\b[0-9]+/[0-9]+\\b", "next one to two",
-  "\\bA[1-7]\\b", "2020 to 2022 include COVID-19", "more than 10 points",
+  "\\bA[0-9]{1,2}\\b", "2020 to 2022 include COVID-19", "more than 10 points",
   paste0(
     "(?<![0-9.])[1-4]\\. (Fiscal size and trend|Health spending efficiency|",
     "Health budget execution|Fiscal space projection)"
