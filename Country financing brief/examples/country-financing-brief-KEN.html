@@ -1606,25 +1606,26 @@ fiscal space for health</h3>
 
 <div id="scope-and-purpose" class="section level1">
 <h1>Scope and purpose</h1>
-<p>This country health financing profile provides an integrated
-assessment of public financing, health system performance, and
-opportunities to expand fiscal space for health. It builds the forty
-slides of the country deck: a bottom line up front and two overview
-slides (the country against regional and income medians, and the
-distance to the SDG health targets); the level and drivers of government
-health expenditure, revenue and the shift from households and donors to
-government; progress in health outcomes and financial protection, the
-path to universal health coverage and the direction of financing and
-performance; the allocation of resources to services, the workforce,
-medicines and spending by function, and pooling and purchasing; and the
-potential contribution of economic growth and stronger health
-prioritisation to future spending, through the income elasticity, the
-passive projection, the health priority ladder, fiscal space and the
-funding needed. The annex holds the US dollar copies of the slides that
-show money, four outcomes against health spending, the
-health-for-spending diagnostic and the tax revenue threshold. A country
-without local-currency data has thirty slides, because the ten US dollar
-copies are then left out.</p>
+<p>This country profile examines how the government finances health, how
+the health system performs and how much room there is to increase
+government health spending. We build the deck’s forty slides, beginning
+with the bottom line up front, a comparison with regional and
+income-group medians and an assessment of progress toward the
+Sustainable Development Goal (SDG) health targets. We then examine the
+level and drivers of government health spending, the role of revenue and
+the shift in financing from households and donors to government. We
+track health outcomes, financial protection and progress toward
+universal health coverage, including how financing and performance
+change over time. We also examine how resources reach services, the
+health workforce and medicines, how spending is distributed by function,
+and how pooling and purchasing work. To assess how economic growth and a
+higher priority for health could affect future spending, we estimate
+income elasticity and examine the passive projection, the health
+priority ladder, fiscal space and the funding needed. The annex includes
+US dollar versions of the slides with monetary amounts, comparisons of
+four outcomes with health spending, the health-for-spending diagnostic
+and the tax revenue threshold. Countries without local-currency data
+have thirty slides because we omit the ten US dollar copies.</p>
 <p>The analysis is country-specific and reproducible. The country is
 selected through the <code>iso</code> parameter in the document header;
 for example,
@@ -1654,27 +1655,27 @@ ggrepel, systemfonts, and ragg packages. Figures use Open Sans, provided
 in <code>fonts/</code> under the SIL Open Font Licence.</p>
 <p><strong>Analytical conventions.</strong></p>
 <ul>
-<li><strong>Reference period:</strong> Unless stated otherwise, the
-latest available observation is no later than 2023.</li>
-<li><strong>Peer comparisons:</strong> Comparisons use the country’s
-World Bank income group, including the country itself. Group medians are
-reported only when at least eight members provide data and reporting
-countries account for at least 70% of group membership.</li>
-<li><strong>Price and currency basis:</strong> Country expenditure
-amounts are expressed in national currency at constant 2023 prices,
-using GHED exchange rates and deflators. International comparisons use
-purchasing power parity (PPP) international dollars. Equivalent monetary
-results in US dollars are presented in the annex.</li>
-<li><strong>Numerical precision:</strong> Displayed values follow the
-deck’s significant-digit rule: percentages of 10 or more print whole,
-from 1 to 10 with one decimal and below 1 with two significant digits;
-money and GDP per person print to three significant figures; ratios and
-changes in points print to one decimal. We round only when we print,
-from the stored value, with <code>pct_dec()</code> and
-<code>fmt_money()</code>. The <code>num()</code> function reconciles
-differences between JavaScript decimal rounding and R’s binary
-floating-point representation to maintain consistent reported
-figures.</li>
+<li>For the <strong>reference period</strong>, we use the latest
+available observation at or before 2023 unless stated otherwise.</li>
+<li>For <strong>peer comparisons</strong>, we include the country in its
+World Bank income group. We report a group median only when at least
+eight countries provide data and the reporting countries make up at
+least 70% of the group.</li>
+<li>For the <strong>price and currency basis</strong>, we express
+country expenditure in national currency at constant 2023 prices using
+GHED exchange rates and deflators. We use purchasing power parity (PPP)
+international dollars for international comparisons and present
+equivalent monetary results in US dollars in the annex.</li>
+<li>For <strong>numerical precision</strong>, we follow the deck’s
+significant-digit rule. We show percentages of 10 or more as whole
+numbers, percentages from 1 to 10 to one decimal place and percentages
+below 1 to two significant digits. We show money and GDP per person to
+three significant figures and show ratios and changes in points to one
+decimal place. We use <code>pct_dec()</code> and
+<code>fmt_money()</code> to round stored values only for display. We use
+<code>num()</code> to account for differences between JavaScript decimal
+rounding and R’s binary floating-point representation so the reported
+figures agree.</li>
 </ul>
 </div>
 <div id="analytical-setup" class="section level1">
@@ -3384,23 +3385,23 @@ if (PAY$present) {
 </div>
 <div id="fiscal-space-scenarios-and-potential-benefits" class="section level2">
 <h2>Fiscal space scenarios and potential benefits</h2>
-<p>Fiscal projections begin with the expenditure identity in the latest
-base year. Country trajectories for real GDP per person and government
-expenditure as a share of GDP follow the October 2026 IMF World Economic
-Outlook. Where IMF projections are unavailable, historical growth is
-extrapolated; absent historical evidence, economic values are held
-constant. Under the passive scenario, health retains its base-year share
-of government expenditure. Under the health priority ladder, the World
-Bank team’s benchmark of 24 November 2026, that share stays at its
-base-year value through 2026 and then rises by 0.5 percentage point
-after one year, by 1 point after three years and by 1.5 points after
-five years (2027, 2029 and 2031). The ladder is a discussion benchmark
-rather than a forecast, so we check each step against the change in
-health’s share of government spending that the country and its
-income-group peers recorded over the five years to the base year.
-Changes in government health spending per person are attributed
-sequentially to economic growth, aggregate government spending, and the
-health share.</p>
+<p>We start the fiscal projections from the expenditure identity in the
+latest base year. We use the October 2026 IMF World Economic Outlook to
+project real GDP per person and government expenditure as a share of
+GDP. Where IMF projections are unavailable, we extrapolate historical
+growth. Where historical data are also unavailable, we hold the economic
+values constant. In the passive scenario, we hold health’s share of
+government expenditure at its base-year level. In the health priority
+ladder, the World Bank team’s benchmark of 24 November 2026, we hold the
+share at its base-year level through 2026 and then raise the share by
+0.5 percentage point after one year, by 1 point after three years and by
+1.5 points after five years (2027, 2029 and 2031). We use the ladder
+solely as a benchmark for discussion. To put each step in context, we
+compare the step with the changes in health’s share of government
+spending that the country and its income-group peers recorded over the
+five years to the base year. We attribute changes in government health
+spending per person to economic growth, total government spending and
+health’s share of government spending, in that order.</p>
 <p>At the final projection horizon, additional annual health expenditure
 is calculated as the change in per capita government health spending
 multiplied by the projected population. Potential mortality benefits are
@@ -3412,14 +3413,17 @@ statistical-life value of 160 times income per person before age 75 and
 a lower value at older ages (Lancet Commission on Investing in Health,
 2024). These estimates illustrate possible magnitudes under simplified
 assumptions; they are not country-specific impact forecasts.</p>
-<p>Two further slides read the same projection. The income elasticity of
-health spending is the slope of an ordinary least squares fit of log
-current health spending per person on log GDP per person, in constant
-2023 prices, over the country’s own years from 2000 to the base year,
-with at least eight years; we compare it with the median of the same
-slope across the income group. The ladder check compares each step’s
-pace, in points a year, first with the country’s own pace and then with
-the income-group median and top quarter of the five-year change.</p>
+<p>Two more slides use the same projection. To estimate the income
+elasticity of health spending, we regress log current health spending
+per person on log GDP per person by ordinary least squares, with both
+series at constant 2023 prices. We use the country’s available
+observations from 2000 through the base year and require at least eight
+years of data. We compare the estimated slope with the median of the
+slopes estimated the same way for countries in the income group. For the
+ladder, we compare the pace of each step in percentage points per year
+with the country’s own pace, then with the income-group median and the
+cutoff for the top quarter, using the five-year change to the base
+year.</p>
 <pre class="r"><code>VINTAGE &lt;- 2026 # the IMF World Economic Outlook of October 2026
 HORIZONS &lt;- c(1, 3, 5) # years after the vintage year
 LAST_YEAR &lt;- 2030 # the last year of the yearly projections
@@ -3873,20 +3877,19 @@ Commons.</td>
 </div>
 <div id="key-policy-questions" class="section level2">
 <h2>2. Key policy questions</h2>
-<p>The contents slide lists the questions of the deck in four groups,
-with the slide number of each question: fiscal size and trend, health
-spending efficiency, health budget execution, and fiscal space
-projection. Three front slides (the key messages, the country at a
-glance and the distance to the SDG health targets) come before the first
-group, and the annex follows the groups. The annex holds the US dollar
-copies of the slides that show money, then the outcome scatters against
-health spending, the health-for-spending diagnostic and the tax revenue
-threshold. Where national-currency conversions are unavailable, the main
-slides are already in US dollars and the ten US dollar copies are
-omitted, so every later slide moves up by ten places.</p>
-<p>We first write down the deck’s rows in order, because every slide
-number below, and every cross-reference between slides, is read from
-this table.</p>
+<p>The contents slide lists each question and its slide number under
+four topics. The topics are fiscal size and trend, health spending
+efficiency, health budget execution, and fiscal space projection. Three
+slides introduce the deck with the bottom line up front, the country at
+a glance and the distance to the SDG health targets. The annex follows
+the four topics and starts with the US dollar versions of the slides
+with monetary amounts. The remaining annex slides plot outcomes against
+health spending, present the health-for-spending diagnostic and examine
+the tax revenue threshold. Where national-currency conversions are
+unavailable, we use US dollars in the main slides and omit the ten annex
+copies. Each subsequent slide then moves up by ten places.</p>
+<p>We list the slides in deck order and use the table to assign slide
+numbers and resolve cross-references throughout the notebook.</p>
 <pre class="r"><code># The deck&#39;s rows after the cover and the contents, in the deck&#39;s order. The US$ copies are
 # rows of their own (key &quot;&lt;slide&gt;-usd&quot;); a country without local-currency data has no copy,
 # because its main slides are already in US$.
@@ -4496,11 +4499,12 @@ threshold?</td>
 </div>
 <div id="slide-positions-of-the-slides-built-in-this-part" class="section level2">
 <h2>Slide positions of the slides built in this part</h2>
-<p>The country profile has 40 slides when the country has local-currency
-data and 30 when it has none, because the ten US dollar copies of the
-main slides in the annex are then left out. The chunk below fixes where
-each slide sits in the deck; every section that follows files the
-numbers it prints under its slide’s position.</p>
+<p>The country profile has 40 slides where local-currency data are
+available. Where local-currency data are unavailable, we omit the ten US
+dollar copies of the main slides from the annex and the profile has 30
+slides. The chunk below assigns each slide its position in the deck.
+Each subsequent section stores the numbers for its slide under that
+position.</p>
 <pre class="r"><code># The position of each slide in the deck, read from the deck table of the contents chunk (DECK
 # and POS), so that no slide number is written twice. The keys use underscores here (&quot;q09_usd&quot;).
 SLOT &lt;- setNames(POS, gsub(&quot;-&quot;, &quot;_&quot;, names(POS)))
@@ -4621,22 +4625,23 @@ ordinal &lt;- function(n) {
 <h2>4. Country values against regional and income medians</h2>
 <p><em>On twenty indicators, how does Kenya compare with the median of
 its region and of its income group?</em></p>
-<p>The slide gives an overview before any analysis. Twenty indicators
-sit in four panels: health outcomes and service coverage, financial
-protection, health financing, and the macro-fiscal setting. For each
-indicator we take the country’s latest value at or before 2023 and its
-year. We then take the median of the country’s region and the median of
-its income group in that year, each including the country, and publish a
-median only when at least eight countries report and they make up at
-least 70% of the group. A region with fewer than eight countries is
-replaced by the WHO region. A traffic light compares the country with
-each median: green at or better, yellow worse by up to 10% of the
-median, red worse by more. The trend is the compound yearly change over
-about ten years, in real terms for amounts per person, and in percentage
-points a year for the fiscal balance. The lead counts the indicators at
-or better than the median and names the two widest gaps, each measured
-against the interquartile range of the income group so that gaps on
-different scales can be ranked.</p>
+<p>We compare the country with regional and income-group medians on
+twenty indicators before examining the individual topics. The four
+panels cover health outcomes and service coverage, financial protection,
+health financing and the macro-fiscal setting. For each indicator, we
+take the country’s latest observation at or before 2023 and calculate
+both medians for the same year. We include the country in both groups
+and report a median only when at least eight countries provide data and
+account for at least 70% of the group. If the region has fewer than
+eight countries, we use the WHO region. We mark a value green when the
+country met or surpassed the median, yellow when the country falls short
+by up to 10% of the median and red when the country falls short by more.
+For the trend, we calculate compound annual change over about ten years,
+using real amounts for per-person measures and percentage points per
+year for the fiscal balance. The lead counts the indicators that met or
+surpassed the median and names the two largest differences. We scale
+each difference by the income group’s interquartile range so we can rank
+differences across indicators with different units.</p>
 <pre class="r"><code># The twenty indicators. src is the data frame we read the series from; dir is +1 when higher is
 # better; dec the decimals printed; real the constant-price series behind the trend; survey a
 # measure taken from household surveys; chg &quot;pp&quot; a trend in points a year; floor the smallest
@@ -5484,19 +5489,21 @@ income (income):</td>
 <h2>5. How far is the country from the SDG health targets for 2030?</h2>
 <p><em>How far is Kenya from the four SDG health targets that the global
 data hold, and is the recent pace enough to reach them?</em></p>
-<p>The slide measures the country against the targets for 2030 rather
-than against its peers. Four targets can be assessed: maternal mortality
-below 70 per 100,000 live births (a global benchmark), under-five
-mortality at most 25 and neonatal mortality at most 12 per 1,000 live
-births, and premature mortality from noncommunicable diseases one-third
-below its 2015 level. For each target we take the latest value at or
-before 2023, the yearly change since 2015 (the SDG baseline year) as a
-compound average, and the yearly change needed from the latest year to
-reach the target in 2030. A target is met when the latest value is at or
-below it, on track when the country falls at least as fast as needed,
-and off track otherwise. The lead names the target that would be
-furthest from its goal in 2030 if the recent pace continued. The dashed
-line is an illustration of that pace, not a forecast.</p>
+<p>We assess the country’s distance from four health targets for 2030
+and whether recent progress is fast enough to reach each target. The
+global benchmark for maternal mortality is below 70 per 100,000 live
+births. The targets for under-five and neonatal mortality are at most 25
+and 12 per 1,000 live births, respectively. The target for premature
+mortality from noncommunicable diseases is a reduction of one-third from
+the 2015 level. For each target, we take the latest observation at or
+before 2023 and calculate the compound annual change since the SDG
+baseline in 2015. We also calculate the annual change needed from the
+latest observation to reach the target in 2030. We classify a target as
+met if the latest value is at or below the target, on track if the
+indicator is falling at least as fast as required, and off track
+otherwise. The lead identifies the target that would be furthest from
+its goal in 2030 if the recent pace continued. We use the dashed line
+solely to illustrate what continuing at the recent pace would imply.</p>
 <pre class="r"><code># the four targets in SDG order, with the words the card uses
 SDG_ROWS &lt;- tibble::tribble(
   ~id, ~name, ~unit, ~dec, ~pct, ~noun,
@@ -6309,21 +6316,23 @@ median (7.3%)</td>
 <div id="is-revenue-low-and-does-spending-exceed-it" class="section level2">
 <h2>7. Is revenue low, and does spending exceed it?</h2>
 <p><em>Is government revenue low against the lower-middle-income median,
-and does government spending exceed revenue by more than at the typical
-peer?</em></p>
-<p>The slide separates two fiscal questions that the decomposition on
-slide 6 multiplies together. On the left, every country’s general
-government revenue as a share of GDP is set against government spending
-as a share of revenue, in the year of the decomposition, with the dashed
-lines at the lower-middle-income medians. Revenue is government spending
-from WHO plus net lending from the IMF, and a country drops out when the
-IMF’s own revenue differs from that sum by more than five points of GDP.
-A position to the upper left means lower revenue and spending further
-above the median. On the right, health’s share of government spending is
-ranked for the country, up to five named peers and the income-group and
-regional medians. The named peers are the most populous members of the
-income group in the country’s World Bank region, topped up from the
-largest members elsewhere when the region has fewer than four.</p>
+and does government spending exceed revenue by more than in the median
+country?</em></p>
+<p>We examine separately the two fiscal ratios that slide 6 multiplies.
+In the left panel, we plot general government revenue as a share of GDP
+against government spending as a share of revenue for each country in
+the decomposition year. The dashed lines mark the lower-middle-income
+medians. We calculate revenue as government spending from WHO plus net
+lending from the IMF, and exclude countries where the IMF revenue figure
+differs from the calculated revenue by more than five percentage points
+of GDP. The upper-left quadrant shows revenue below its median and
+spending relative to revenue above its median. In the right panel, we
+rank health’s share of government spending for the country, up to five
+named peers, and the income-group and regional medians. We select the
+most populous members of the income group in the country’s World Bank
+region. If the region has fewer than four eligible peers, we fill the
+remaining places with the most populous income-group members
+elsewhere.</p>
 <pre class="r"><code>f01_ready &lt;- isTRUE(ID$ready)
 F01_PEERS &lt;- 5 # named peers on the slide
 f01_year &lt;- if (f01_ready) ID$year else NA
@@ -6905,19 +6914,19 @@ if (!is.null(country_change)) {
 government?</h2>
 <p><em>Is the government share of current health spending rising as the
 out-of-pocket and external shares fall?</em></p>
-<p>The slide shows the health financing transition. For each year from
-2000 to 2023 we split current health spending into four shares: domestic
-general government, out of pocket, external, and other private (the
-remainder, floored at zero). Four panels give the simple average of each
-World Bank income group’s members, where a country counts in a year only
-when its government, out-of-pocket and external shares are all
-published, and a year is drawn only when at least eight members and 70%
-of the group report. A fifth panel draws the country’s own path on the
-same axes, so that the country’s first year, its latest year and the
-average of its group can be read side by side. The lead reports how the
-government and out-of-pocket shares moved between the first and the
-latest year, with the group averages when the sentence fits two
-lines.</p>
+<p>We track how the sources of current health spending change over time.
+For each year from 2000 to 2023, we calculate four shares of spending
+for domestic general government, out of pocket, external and other
+private. We calculate other private spending as the remainder, with a
+floor of zero. In four panels, we show the simple average across members
+of each World Bank income group. We include a country in a given year
+only if the government, out-of-pocket and external shares are all
+available. We plot a year only if at least eight members and at least
+70% of the group report. The fifth panel shows the country’s own series
+on the same axes, allowing comparison of its first and latest years with
+the group average. The lead reports the changes in the government and
+out-of-pocket shares between the first and latest years and includes
+group averages if the sentence fits on two lines.</p>
 <pre class="r"><code>P02_SOURCES &lt;- c(
   gov = &quot;Government (domestic)&quot;, oop = &quot;Out of pocket&quot;, ext = &quot;External&quot;, oth = &quot;Other private&quot;
 )
@@ -7248,26 +7257,29 @@ ggplot(p02_plot_data, aes(year, share, fill = source)) +
 <h2>10. Who pays for health care if external financing falls?</h2>
 <p><em>If external financing falls by one fifth by 2030, how do the
 shares of government, external and private spending change?</em></p>
-<p>The slide projects the composition of current health spending from
-the base year of the decomposition to 2030. Total current health
-spending per person follows the income elasticity of health spending on
-the GDP path of the fiscal space scenarios. Domestic government spending
-per person follows the passive scenario, in which health keeps its share
-of government spending. External financing is the base year’s external
-spending (its share of current health spending, times current health
-spending and population) falling in a straight line to 80% of that total
-in 2030, divided by the United Nations population of each year,
-following the World Bank’s expectation that development assistance for
-health falls by about 20% by 2030. Private spending is the remainder,
-split between out of pocket and other private in the base year’s
-proportion; where government and external financing together would
-exceed the total, private spending is set to zero and the total is their
-sum. The same slide in US dollars is annex slide 33.</p>
+<p>We project the sources of current health spending from the
+decomposition base year to 2030. We apply the income elasticity of
+health spending to the GDP path from the fiscal space scenarios to
+project total current health spending per person. For domestic
+government spending per person, we use the passive scenario, which holds
+health’s share of government spending constant. We calculate total
+external financing in the base year by multiplying the external share by
+current health spending per person and population. Following the World
+Bank’s expectation that development assistance for health falls by about
+20% by 2030, we reduce total external financing in a straight line to
+80% of its base-year level in 2030. We use the United Nations population
+series to express external financing per person in each year. We
+allocate the remainder to out-of-pocket and other private spending in
+their base-year proportions. If government and external financing
+together exceed projected total spending, we set private spending to
+zero and use the sum of government and external financing as the total.
+Annex slide 33 shows the same projection in US dollars.</p>
 <p>Two earlier results feed this slide: the passive path of government
 health spending per person (the fiscal space scenarios) and total
 current health spending per person at the income elasticity. The chunk
-below rebuilds both from the same data, in the same way as those
-sections, so that this section can be read and run on its own.</p>
+below reads both from the objects that those sections build
+(<code>PROJ$yearly</code> and <code>F03$path</code>), so the three
+slides always use the same projection.</p>
 <pre class="r"><code>F06_END &lt;- 2030 # the last projection year
 F06_EXT_FALL &lt;- 0.2 # external financing falls by 20% by the last year
 F06_SERIES &lt;- c(
@@ -7548,17 +7560,15 @@ if (f06$ready) {
 <div id="what-is-the-main-performance-gap-health-financial-protection-or-both" class="section level2">
 <h2>11. What is the main performance gap: health, financial protection,
 or both?</h2>
-<p>Health outcome performance and financial protection are jointly
-assessed using standardised deviations from cross-country expenditure
-benchmarks (slide 12 and annex slide 39). Higher values indicate more
-favourable performance on both axes. A score of -0.5 or lower identifies
-a deficit in the relevant dimension, separating countries into four
-groups: no deficit, health outcomes deficit only, financial protection
-deficit only, and deficits in both. Scores are based on PPP expenditure
-comparisons, but the underlying models and reference years may differ;
-consequently, the figure indicates the presence of relative deficits
-rather than providing a directly comparable measure of their
-magnitude.</p>
+<p>We assess health outcomes and financial protection together using
+standardised deviations from cross-country spending benchmarks (slide 12
+and annex slide 39). Higher scores indicate better performance on each
+axis. We classify a score of -0.5 or lower as a gap in the corresponding
+dimension. The four groups distinguish countries with no gap, with a
+health gap only, with a protection gap only, and with gaps in both. We
+use PPP expenditure in both comparisons. Because the models and
+reference years may differ, we use the figure to identify relative gaps.
+We interpret the size of each gap only against its own benchmark.</p>
 <pre class="r"><code># The main slide uses the PPP scores, unless the country has a protection score only at
 # market exchange rates
 usd_protection_only &lt;- is.finite(GAP_USD$protection$z) &amp;&amp; !is.finite(GAP_PPP$protection$z)
@@ -8091,19 +8101,21 @@ newer data may differ.</td>
 <div id="how-close-is-the-country-to-universal-health-coverage" class="section level2">
 <h2>13. How close is the country to universal health coverage?</h2>
 <p><em>Where does Kenya stand on the two dimensions of universal health
-coverage, service coverage and financial protection, against its region
-and income peers?</em></p>
-<p>The slide sets the UHC service coverage index (higher is better)
-against financial hardship (lower is better). Every country in the
-region and income peer groups enters at its latest hardship survey since
-2000 and at or before 2023, paired with the coverage index of the same
-year. The country’s earlier surveys since 2000 are joined to its latest
-one, so that its own path can be read. The medians of the two measures
-for the region and for the income group are marked as diamonds; a median
-is published only when at least eight countries report and they make up
-at least 70% of the group. The lead counts the peers with both higher
-coverage and less hardship than the country’s latest pair; their survey
-years differ.</p>
+coverage, service coverage and financial protection, compared with
+countries in its region and income group?</em></p>
+<p>We compare the country with countries in its region and income group
+on two dimensions of universal health coverage (UHC). A higher service
+coverage index and lower financial hardship indicate better performance.
+For each country in the regional and income groups, we pair the most
+recent hardship survey from 2000 through 2023 with the coverage index
+for the same year. We also connect the country’s earlier survey
+observations from 2000 onward to the latest observation to show how both
+measures have changed. Diamonds mark the medians of the two measures for
+each group. We report a median only when at least eight countries
+provide data and make up at least 70% of the group. The lead counts the
+comparison countries with higher coverage and lower hardship than the
+country at its latest observation. The survey years can differ across
+countries.</p>
 <pre class="r"><code>P03_FROM &lt;- 2000 # surveys since 2000, as on slide 12
 
 # every survey of every country paired with the coverage index of its year
@@ -9082,32 +9094,32 @@ and hospital inpatient care by per diem.</td>
 </div>
 <div id="health-workforce-and-medicines" class="section level2">
 <h2>Health workforce and medicines</h2>
-<p>Does the country have the health workforce it needs, and who pays for
-medicines? Health workforce availability is assessed as the combined
-density of doctors, nurses, and midwives per 1,000 population, using
-years in which the relevant professional groups are reported together.
-Country estimates are compared with the lower-middle-income peer median
-and the WHO reference level of 4.45 health workers per 1,000 population,
-which is associated with achieving the median of twelve SDG tracer
-indicators. This threshold is a broad planning reference rather than a
-staffing requirement for individual facilities. Apparent changes over
-time may also reflect differences in reporting coverage, including the
-private sector or whether licensed rather than actively practising
-professionals are counted.</p>
-<p>The right-hand side of the slide asks who paid for medicines bought
-outside a visit or a stay. Spending on medicines and other medical goods
-purchased outside consultations or inpatient stays (WHO health accounts
-category HC.5.1) is assessed as a share of Kenya’s current health
-expenditure, and a pie chart shows who financed it in the latest year
-with a split of the payers. Medicines supplied during outpatient or
-inpatient care are included under the corresponding service category, so
-the measure does not capture total pharmaceutical expenditure. Private
-financing combines households, insurers, non-profit organisations, and
-businesses; available global data do not consistently isolate household
-out-of-pocket spending on medicines. Facility-level medicine
-availability data (SDG indicator 3.b.3) remain limited. We compute the
-workforce series and the medicine shares in the chunks above; the chunk
-below builds the slide’s sentences and its two figures.</p>
+<p>The left panel compares the country’s health workforce density with
+the income-group median and the WHO benchmark, and the right panel shows
+who pays for medicines. We count doctors, nurses and midwives together
+per 1,000 people in years when the relevant professions are reported
+together. We compare the country’s estimates with the
+lower-middle-income median and the WHO reference of 4.45 health workers
+per 1,000 people. The WHO reference is associated with reaching the
+median of twelve SDG tracer indicators and serves as a broad planning
+benchmark. Staffing requirements for individual facilities need a
+separate assessment. Changes over time may reflect differences in
+reporting, such as whether counts include private-sector workers or
+cover licensed or actively practising professionals.</p>
+<p>The right panel shows who finances medicines and other medical goods
+bought outside an outpatient consultation or inpatient stay. We
+calculate spending in WHO health accounts category HC.5.1 as a share of
+Kenya’s current health expenditure and use a pie chart to show the
+financing split in the latest year. The health accounts record medicines
+supplied during outpatient or inpatient care under the corresponding
+service, so the share covers only purchases outside those services.
+Private financing combines households, insurers, non-profit
+organisations and businesses. The global data do not consistently
+identify household out-of-pocket spending on medicines separately.
+Facility-level data on medicine availability (SDG indicator 3.b.3)
+remain limited. We calculate the workforce series and medicine shares in
+the preceding chunks and use the chunk below to build the slide’s text
+and two figures.</p>
 <pre class="r"><code># Fixed wording of the slide that carries digits: SDG indicator 3.b.3 in the source line
 TEMPLATE_B &lt;- c(&quot;SDG 3\\.b\\.3&quot;)
 
@@ -9387,29 +9399,29 @@ if (!is.null(PAYERS) &amp;&amp; nrow(PAYERS) &gt; 0) {
 </div>
 <div id="spending-by-health-care-function" class="section level2">
 <h2>Spending by health care function</h2>
-<p>Does funding reach the services and populations with the greatest
-need? The slide draws the share of government health spending that went
+<p>The slide examines how spending priorities line up with indicators of
+need. The slide draws the share of government health spending that went
 to each health care function in each year with data, from WHO health
-accounts, financed by government. Years without data are skipped, not
-drawn as gaps. The allocation between preventive and curative services
-provides an indication of spending priorities, while comparison with
-eleven burden and coverage indicators highlights areas of elevated need
-relative to the lower-middle-income group median. Preventive expenditure
-in 2020-2022 may include COVID-19 testing and vaccination, affecting
-trend interpretation. Identical expenditure shares across consecutive
-years may reflect the application of a common distribution to multiple
-reporting periods. The available global data do not establish how
-spending is distributed across subnational areas or socioeconomic
-groups.</p>
-<p>The area chart needs the shares of every function, which
-<code>data/ghed_functions.rds</code> holds (WHO health accounts, SHA
-2011). We group the functions as the deck does: curative care (HC.1),
-preventive care (HC.6), medical goods (HC.5), governance and
-administration (HC.7), long-term care (HC.3), rehabilitative and
-ancillary services (HC.2 and HC.4) and the rest (HC.9). A function that
-is not reported counts as zero; where the reported functions add to less
-than 100%, the remainder joins “Other or not allocated”, and where they
-add to more, we scale them back to 100%.</p>
+accounts, financed by government. We omit years without data and plot
+the available years consecutively. We use the shares for preventive and
+curative care to describe spending priorities and compare eleven burden
+and coverage indicators with the lower-middle-income group median to
+identify areas of greater need. Preventive expenditure in 2020-2022 may
+include COVID-19 testing and vaccination, which can affect how we
+interpret the trend. Identical shares in consecutive years may reflect
+use of the same distribution for several reporting years. The global
+data do not show how spending is distributed across subnational areas or
+socioeconomic groups.</p>
+<p>We take spending shares by function from
+<code>data/ghed_functions.rds</code> (WHO health accounts, SHA 2011).
+For the area chart, we group the functions as the deck does, into
+curative care (HC.1), preventive care (HC.6), medical goods (HC.5),
+governance and administration (HC.7), long-term care (HC.3),
+rehabilitative and ancillary services (HC.2 and HC.4), and other
+functions (HC.9). We assign zero to unreported functions. If the
+reported shares sum to less than 100%, we assign the remainder to “Other
+or not allocated”. If the reported shares exceed the full amount, we
+scale them proportionally to 100%.</p>
 <pre class="r"><code>NEED_LABEL &lt;- c(
   u5 = &quot;Under-five deaths per 1,000 births&quot;,
   maternal = &quot;Maternal deaths per 100,000 births&quot;,
@@ -9800,19 +9812,19 @@ population group.</td>
 </div>
 <div id="what-is-health-budget-space" class="section level2">
 <h2>What is health budget space?</h2>
-<p>Health budget space is the additional government health expenditure
-that can plausibly be accommodated over the next one to two budget
-cycles, given the expected macro-fiscal envelope and a feasible change
-in health’s share of government spending. It is not an optimal or
-aspirational health-spending target. The framework distinguishes
-near-term health budget space, which covers the first two years after
-the October 2026 IMF forecast vintage, from the medium-term strategic
-outlook, which extends to the final projection year. A passive scenario,
-in which health’s share of government spending stays unchanged, is set
-against the increase attributable to reprioritisation toward health,
-which follows the health priority ladder. The slide holds no number of
-the country’s own; the two horizons come from the projection below, so
-that the definition and the projection cannot disagree.</p>
+<p>Health budget space is the additional government health spending that
+could plausibly fit within the next one to two budget cycles, given
+projected economic and fiscal conditions and a feasible change in
+health’s share of government spending. The definition concerns what a
+budget can accommodate. Setting an optimal or aspirational spending
+target is a separate exercise. The near-term horizon covers the first
+two years after the October 2026 IMF forecast vintage, and the
+medium-term strategic outlook extends to the final projection year. We
+compare the passive scenario, which holds health’s share of government
+spending constant, with the additional spending from raising the share
+along the health priority ladder. The slide uses the two horizons from
+the projection below and presents the framework without country-specific
+estimates.</p>
 <pre class="r"><code># The horizons come from the projection: the first projection year after the IMF vintage and the
 # year after it, and the last projection year
 years_ahead &lt;- if (PROJ$ready) PROJ$rows$year else integer()
@@ -9862,16 +9874,17 @@ group.</td>
 </div>
 <div id="how-fast-does-total-health-spending-grow-with-income" class="section level2">
 <h2>How fast does total health spending grow with income?</h2>
-<p>How fast does total health spending grow with income? We fit the
-income elasticity of current health spending per person (all sources
-together) from the country’s own years, 2000 to the base year, and carry
-current health spending per person forward to 2030 with the same
-elasticity on the GDP per person path of the fiscal space projection.
-The left chart shows one dot for each year with its fitted line, the
-right chart the projected spending. An elasticity below 1 means that
-health spending grows more slowly than the economy, and above 1 faster.
-The projection assumes that the past relation holds; it is not a
-forecast of budgets.</p>
+<p>We estimate how fast current health spending from all sources grows
+as income grows. We fit the income elasticity of current health spending
+per person using the country’s data from 2000 through the base year. We
+apply the same elasticity to the GDP per person path from the fiscal
+space projection to project current health spending per person to 2030.
+The left chart shows one observation per year and the fitted line. The
+right chart shows projected spending. An elasticity below 1 means health
+spending grows more slowly than the economy, and an elasticity above 1
+means health spending grows faster. We use the projection solely to
+illustrate how spending would evolve if the historical relationship
+persisted.</p>
 <pre class="r"><code># the slide&#39;s money: in local currency at constant 2023 prices (main slide), or in US$ (annex copy)
 make_kit &lt;- function(lcu) {
   list(
@@ -10169,21 +10182,23 @@ if (F03$ready) {
 </div>
 <div id="how-far-does-the-health-budget-grow-if-health-keeps-its-share" class="section level2">
 <h2>How far does the health budget grow if health keeps its share?</h2>
-<p>How far does the health budget grow if health keeps its share? The
-slide walks the passive projection year by year, from the base year to
-2030, through the identity of the health budget space framework,</p>
+<p>We use the health budget space identity to show how government health
+spending per person grows when health keeps its share of government
+spending. The slide shows the passive projection for each year from the
+base year to 2030 using the following identity.</p>
 <p>DOMGHE / POP = DOMGHE / GGE × GGE / GGR × GGR / GDP × GDP / POP,</p>
-<p>where DOMGHE is domestic government health expenditure, POP the
-population, GGE general government expenditure, GGR general government
-revenue and GDP gross domestic product. Health’s share of government
-spending (DOMGHE / GGE) is held at its base-year value, which is the
-passive scenario of the fiscal space slide. GDP per person and
-government spending as a share of GDP follow the IMF World Economic
-Outlook paths of that slide; revenue is the base year’s (WHO GHED
-spending plus IMF net lending) moved with the IMF revenue path, so the
-four columns of the table multiply exactly to the last one. Where
-revenue cannot be split from spending, the table shows government
-spending as a share of GDP in place of the two middle columns.</p>
+<p>In the identity, DOMGHE is domestic government health expenditure,
+POP is population, GGE is general government expenditure, GGR is general
+government revenue and GDP is gross domestic product. In the passive
+scenario from the fiscal space slide, we hold health’s share of
+government spending (DOMGHE / GGE) at its base-year value. GDP per
+person and government expenditure as a share of GDP follow the IMF World
+Economic Outlook paths used on that slide. We calculate base-year
+revenue as WHO GHED government spending plus IMF net lending and project
+that amount using the IMF revenue path. Multiplying the four components
+gives the value in the last column exactly. Where we cannot separate
+revenue from spending, the table combines the two middle columns into
+government spending as a share of GDP.</p>
 <pre class="r"><code>F04 &lt;- list(ready = FALSE)
 if (PROJ$ready) {
   rows &lt;- filter(PROJ$yearly, year &lt;= LAST_YEAR, is.finite(ghe))
@@ -10512,24 +10527,29 @@ if (!is.null(F04_MAIN$table)) knitr::kable(F04_MAIN$table, align = &quot;lrrrrr&
 </div>
 <div id="how-far-could-healths-share-of-government-spending-rise" class="section level2">
 <h2>How far could health’s share of government spending rise?</h2>
-<p>How far could health’s share of government spending rise? The slide
-values the health priority ladder per person and checks it against the
-past. The ladder has four steps: Protect keeps today’s share; Near term
-adds 0.5 point in one to two years; Core adds 1 point in three years;
-Reach or stretch adds 1.5 points in five years. We value each step as
-the step times the passive path of the fiscal space projection in that
-year, that is the priority path minus the passive path at 2027, 2029 and
-2031. Each step also gets a verdict from its pace, in points a year
-(0.25 for the near step over two years, 0.33 for the core step, 0.30 for
-the reach step), against the change in health’s share over the five
-years to the base year: first the country’s own change, then the
-income-group median and top quarter of the same change. A step within
-the country’s own pace is “within own past pace”; one within the median
-“within the typical peer pace”; one within the top quarter a “reach”;
-and one above all of these a “stretch”. The chart names comparators from
-the income group: the two peers whose rise is nearest 1.5 points from
-above, and the two largest rises left, leaving out rises above 5 points
-as likelier reclassifications.</p>
+<p>We estimate how much the health priority ladder adds to spending per
+person and compare each increase in health’s share of government
+spending with historical trends. The ladder has four steps. Protect
+holds the share at its current level. Near term adds 0.5 percentage
+point in one to two years, Core adds 1 point in three years and Reach or
+stretch adds 1.5 points in five years. We value each increase as the
+priority projection minus the passive projection in 2027, 2029 and 2031,
+respectively. The difference is the increase in the health share
+multiplied by the government spending per person implicit in the passive
+projection for the same year. The assumed rates of increase are 0.25
+percentage point per year for the near-term step over two years, 0.33
+for the core step and 0.30 for the reach step. We compare each rate
+first with the country’s own rate, then with the income-group median and
+the cutoff for the top quarter, using changes in health’s share over the
+five years to the base year. We check the benchmarks in that order and
+assign the first label that applies. A step at or below the country’s
+own rate is “within own past pace”. A step at or below the median is
+“within the group’s median pace”, a step at or below the top-quarter
+cutoff is a “reach”, and a step above all three benchmarks is a
+“stretch”. The chart names two countries with increases closest to 1.5
+points from above and two countries with the largest remaining
+increases. We exclude increases above 5 points because reclassification
+is a more likely explanation.</p>
 <pre class="r"><code># Fixed wording of the slide that carries digits: the source of the ladder
 TEMPLATE_B &lt;- c(TEMPLATE_B, &quot;World Bank team \\(2026\\)&quot;)
 
@@ -10826,21 +10846,22 @@ US$ in 2023, WHO GHED).</td>
 </div>
 <div id="what-fiscal-space-can-growth-and-health-prioritisation-create" class="section level2">
 <h2>What fiscal space can growth and health prioritisation create?</h2>
-<p>What fiscal space can growth and health prioritisation create?
-Projected changes in government health expenditure per person from 2023
-are expressed in Kenyan shillings at constant 2023 prices. Contributions
-are attributed to economic growth, the overall size of government
-expenditure, and changes in the health budget share. The passive
-scenario holds health prioritisation constant while incorporating
-projected macro-fiscal trends. The health priority ladder adds +0.5
-point to health’s share of government spending after one year, +1 point
-after three years and +1.5 points after five years, from the 2026
-estimate. These steps are benchmarks for discussion, not an assessment
-of political or fiscal feasibility; the slide therefore checks the
-largest step against the change in health’s share that the country and
-its peers recorded over the five years to the base year. Peer benchmarks
-are fixed at the base year; actual peer spending may also grow over the
-projection period.</p>
+<p>We estimate how much economic growth and a higher priority for health
+could add to government health spending per person. We show the
+projected change from 2023 in Kenyan shillings at constant 2023 prices.
+We attribute the change to economic growth, total government expenditure
+and health’s share of government expenditure. The passive scenario
+applies the projected economic and fiscal trends while holding health’s
+share constant. The health priority ladder sets changes in health’s
+share of government spending from the 2026 estimate at +0.5 percentage
+point after one year, +1 point after three years and +1.5 points after
+five years. We use the steps as benchmarks for discussion. To
+contextualise the largest step, we compare the increase with the changes
+in health’s share that the country and the countries in its income group
+recorded over the five years to the base year. Assessing political or
+fiscal feasibility would require further evidence. We fix the
+income-group benchmarks at the base year, although spending in those
+countries may grow during the projection period.</p>
 <pre class="r"><code># Fixed wording of the slide that carries digits: the ladder&#39;s steps in the legend and the note
 TEMPLATE_B &lt;- c(
   TEMPLATE_B, &quot;\\+0\\.5, \\+1 and \\+1\\.5 points&quot;, &quot;\\+0\\.5 point&quot;, &quot;\\+1\\.5 points?&quot;,
@@ -11342,21 +11363,22 @@ if (!is.null(Q10_MAIN$rows)) {
 </div>
 <div id="how-much-more-funding-is-needed-and-what-would-it-buy" class="section level2">
 <h2>How much more funding is needed, and what would it buy?</h2>
-<p>How much more funding is needed, and what would it buy? The two
-fiscal scenarios are evaluated at the final projection horizon: scenario
-1 is the passive path and scenario 2 adds the health priority ladder,
-both taken from the fiscal space projection. Additional annual
-government health expenditure is measured relative to a baseline in
-which 2023 per capita spending remains unchanged. Potentially averted
-deaths are illustrated using an expenditure-mortality elasticity of
--0.13, and the associated economic value is estimated through a
-full-income framework. Applying this cross-country association to
-projected deaths in Kenya’s assumes an immediate, proportionate
-mortality reduction across age groups, without allowing for
-implementation delays or differences in intervention effectiveness.
-These values are illustrative rather than forecasts; programme-specific
-costing and impact modelling would be needed to estimate the returns to
-a concrete national investment package.</p>
+<p>We estimate the additional annual funding under the two fiscal
+scenarios and illustrate the potential mortality benefits and their
+economic value. We evaluate both scenarios in the final projection year.
+Scenario 1 follows the passive projection and scenario 2 adds the health
+priority ladder. We measure additional annual government health
+expenditure against a baseline that holds 2023 spending per person
+constant. We use an expenditure-mortality elasticity of -0.13 to
+illustrate how many deaths could be averted, then estimate the economic
+value of the mortality reduction using a full-income framework. We apply
+the cross-country association to projected deaths in Kenya’s and assume
+an immediate, proportionate mortality reduction across age groups, with
+no allowance for implementation delays or differences in intervention
+effectiveness. We present the results solely as illustrations of the
+possible scale of benefits under those assumptions. Estimating the
+returns to a specific national investment package requires
+programme-specific costing and impact modelling.</p>
 <pre class="r"><code># Fixed wording of the slide that carries digits
 TEMPLATE_B &lt;- c(TEMPLATE_B, &quot;\\+0\\.5 points by&quot;, &quot;\\+1 by&quot;, &quot;\\+1\\.5 by&quot;)
 
@@ -11804,15 +11826,16 @@ if (!is.null(Q11_MAIN$ordered)) {
 </div>
 <div id="bottom-line-up-front" class="section level2">
 <h2>3. Bottom line up front</h2>
-<p>The key messages come first in the deck and quote six later slides:
-the fiscal constraint (slide 6), the drivers of past change (slide 8),
-the SDG health targets (slide 5), financial protection (slide 12), the
-health priority ladder (slide 21) and the external financing projection
-(slide 10). We therefore build this slide last in the notebook, from the
-results of those slides, and give each point the slide number it comes
-from, read from the position table. A point is left out when the slide
-it quotes has nothing to say for the country. Each point is a finding in
-bold, a sentence of detail, and the slide in brackets.</p>
+<p>The bottom line up front (BLUF) appears first in the deck and draws
+on six later slides. The slides cover the fiscal constraint (slide 6),
+the drivers of past change (slide 8), the SDG health targets (slide 5),
+financial protection (slide 12), the health priority ladder (slide 21)
+and the external financing projection (slide 10). We build the BLUF last
+in the notebook, once the six sets of results are available, and take
+each slide reference from the table of slide positions. We omit a
+message if the source slide has no finding for the country. Each message
+gives the finding in bold, followed by one sentence of detail and the
+slide number in brackets.</p>
 <pre class="r"><code># Fixed wording of the slide that carries digits
 TEMPLATE_B &lt;- c(TEMPLATE_B, &quot;\\+0\\.5 point\\)&quot;, &quot;\\+1 point\\)&quot;)
 
@@ -12095,8 +12118,8 @@ slide gives its sources and methods.</td>
 </div>
 <div id="annex.-introduction" class="section level2">
 <h2>Annex. Introduction</h2>
-<p>The slide introduces the annex and lists each annex slide with its
-number, in the labels of the contents slide.</p>
+<p>The annex divider lists the annex slides using the titles and slide
+numbers from the contents slide.</p>
 <pre class="r"><code># The divider repeats the contents slide&#39;s labels: every annex row of the deck table, with its
 # slide number; the US$ copies are rows only when the country has local-currency data
 annex_list &lt;- DECK[!is.na(DECK$annex), ]
@@ -12196,20 +12219,19 @@ threshold?</td>
 <div id="annex-a15.-are-health-outcomes-commensurate-with-health-spending" class="section level2">
 <h2>Annex A15. Are health outcomes commensurate with health
 spending?</h2>
-<p>Slide 39 is the main version of this comparison; its US dollar copy,
-annex slide 26, reads the same build and follows with the other US
-dollar copies below. Premature mortality from noncommunicable diseases
-is compared with health expenditure per person, measured in PPP
-international dollars, across countries in 2021. The fitted relationship
-represents the mortality level typically observed at a given expenditure
-level. Kenya is positioned relative to this benchmark and compared with
-four geographically relevant countries with similar spending. The
-accompanying composite score incorporates premature NCD, under-five, and
-maternal mortality. Countries below the mortality curve perform better
-than the cross-country benchmark at their expenditure level. These
-patterns are associations, not estimates of the causal effect of
-spending; NCD mortality estimates may also rely on statistical modelling
-where vital registration is incomplete.</p>
+<p>On slide 39, we compare premature mortality from noncommunicable
+diseases with health spending per person in PPP international dollars
+across countries in 2021. We fit a curve to estimate the mortality level
+typical at each spending level. We plot Kenya relative to the curve and
+compare results with four geographically relevant countries with similar
+spending. The composite score combines premature mortality from
+noncommunicable diseases, under-five mortality and maternal mortality.
+Countries below the curve have lower mortality than the benchmark at
+their spending level. The comparison describes an association across
+countries. Estimates of mortality from noncommunicable diseases may rely
+on statistical modelling where vital registration is incomplete. The US
+dollar copy in annex slide 26 uses the same calculations and appears
+with the other US dollar copies below.</p>
 <pre class="r"><code># How each measure is printed: decimals, a % sign, its name in the sentence, its unit and its
 # axis title
 MEASURE_FORMAT &lt;- data.frame(
@@ -12474,15 +12496,14 @@ health (PPP).</td>
 <div id="annex-a1.-decomposition-of-government-health-expenditure-in-us-dollars" class="section level2">
 <h2>Annex A1. Decomposition of government health expenditure in US
 dollars</h2>
-<p>The accounting decomposition in Section 6 is expressed here in
-current US dollars at market exchange rates. GDP per person and
-government health expenditure are compared with corresponding US-dollar
-income-group medians; these monetary comparisons may differ from results
-presented in PPP terms. Fiscal ratios and the procedure for identifying
-the principal constraint remain unchanged. Countries without
-national-currency conversion data already use US dollars in the main
-assessment and therefore do not require this supplementary
-presentation.</p>
+<p>We show the accounting decomposition from Section 6 in current US
+dollars at market exchange rates. We compare GDP per person and
+government health expenditure with the income-group medians calculated
+in US dollars. The monetary comparisons can differ from the comparisons
+in PPP terms. We use the same fiscal ratios and the same method to
+identify the principal constraint. We omit the annex copy for countries
+without national-currency conversion data because the main slide already
+uses US dollars.</p>
 <pre class="r"><code># We built this copy with slide 6, in US$; a country without local currency has no annex
 # copy, because its main slides are already in US$
 if (!LCU_MAIN) {
@@ -12576,12 +12597,12 @@ median (7.3%)</td>
 </div>
 <div id="annex-a2.-health-outcomes-relative-to-spending-in-us-dollars" class="section level2">
 <h2>Annex A2. Health outcomes relative to spending in US dollars</h2>
-<p>The health outcomes benchmark of annex slide 39 is re-estimated using
-expenditure in current US dollars at market exchange rates. The
-reference period and statistical specification remain unchanged.
-Differences in international price levels and exchange rates may alter
-country positions, the fitted relationship, the relative performance
-gap, and the set of closest comparators.</p>
+<p>We re-estimate the health outcomes benchmark from annex slide 39
+using spending in current US dollars at market exchange rates. We use
+the same reference period and statistical specification. Cross-country
+differences in price levels and exchange rates can change country
+positions, the fitted relationship, the gap relative to the benchmark
+and the closest comparators.</p>
 <pre class="r"><code># We built this copy with slide 39 (annex A15), in US$; a country without local currency has no
 # annex copy, because its main slides are already in US$
 if (!LCU_MAIN) {
@@ -12642,10 +12663,10 @@ health.</td>
 <div id="annex-a3.-financial-protection-relative-to-spending-in-us-dollars" class="section level2">
 <h2>Annex A3. Financial protection relative to spending in US
 dollars</h2>
-<p>Financial hardship is compared with government health expenditure in
-constant 2023 US dollars, using the same surveys and outcome definitions
-as slide 12. Expected hardship levels and the relevant comparison
-countries are determined from the US-dollar expenditure benchmark.</p>
+<p>We compare financial hardship with government health expenditure in
+constant 2023 US dollars using the surveys and outcome definitions from
+slide 12. We use the US-dollar spending benchmark to estimate expected
+hardship and select the comparison countries.</p>
 <pre class="r"><code># We built this copy with slide 12, in US$; a country without local currency has no annex
 # copy, because its main slides are already in US$
 if (!LCU_MAIN) {
@@ -12716,10 +12737,10 @@ newer data may differ.</td>
 </div>
 <div id="annex-a4.-public-financing-and-service-coverage-in-us-dollars" class="section level2">
 <h2>Annex A4. Public financing and service coverage in US dollars</h2>
-<p>Government health expenditure per person is expressed in current US
-dollars and compared with the corresponding income-group median. Service
-coverage indicators and their underlying reference periods are unchanged
-from slide 15.</p>
+<p>We express government health expenditure per person in current US
+dollars and compare the country with the income-group median on the same
+basis. We use the service coverage indicators and reference periods from
+slide 15.</p>
 <pre class="r"><code># We built this copy with slide 15, in US$; a country without local currency has no annex
 # copy, because its main slides are already in US$
 if (!LCU_MAIN) {
@@ -12825,10 +12846,10 @@ was 97% of the coverage median (57 against 59).</td>
 <div id="annex-a9.-who-pays-for-health-care-if-external-financing-falls-in-us-dollars" class="section level2">
 <h2>Annex A9. Who pays for health care if external financing falls, in
 US dollars</h2>
-<p>The projection of slide 10 is expressed here in US dollars at
-base-year prices. The shares and the paths are unchanged; only the money
-differs. Countries without national-currency conversion data already use
-US dollars on slide 10 and need no copy.</p>
+<p>We present the projection from slide 10 in US dollars at base-year
+prices, retaining the same shares and paths. We omit the annex copy for
+countries without national-currency conversion data because slide 10
+already uses US dollars.</p>
 <pre class="r"><code># We built this copy with slide 10, in US$; a country without local currency has no annex
 # copy, because its main slides are already in US$
 if (!LCU_MAIN) {
@@ -12897,9 +12918,9 @@ US$12.</td>
 </div>
 <div id="annex-a5.-health-spending-and-income-in-us-dollars" class="section level2">
 <h2>Annex A5. Health spending and income in US dollars</h2>
-<p>We built this copy with the income elasticity slide, in US$ at 2023
-prices; a country without local currency has no annex copy, because its
-main slides are already in US$.</p>
+<p>We build the annex copy in US$ at 2023 prices alongside the main
+income elasticity slide. We omit the annex copy when local-currency data
+are unavailable because the main slides already use US$.</p>
 <pre class="r"><code># the same slide in US$: the elasticity and the fitted line do not change, only the money does
 if (LCU_MAIN) {
   F03_ANNEX &lt;- F03_VALUES(FALSE, tag = DECK$annex[DECK$key == &quot;f03-usd&quot;])
@@ -13456,28 +13477,33 @@ notes.</td>
 <p><em>Does Kenya achieve better maternal, tuberculosis, child-nutrition
 and child-survival results than countries spending as much on
 health?</em></p>
-<p>Slides 35 to 38 repeat the logic of annex slide 39 for one outcome at
-a time: maternal mortality, tuberculosis incidence, child stunting and
-under-five mortality. Each outcome is set against current health
-spending per person in PPP international dollars on a log scale, with
-the least-squares line of the level typical at each spending level, the
-country marked with its gap to that line, and four comparators named.
-The line is fitted to the natural log of the rate on the base-10 log of
-spending, as on slide 39, except that every country publishing PPP
-spending takes part, because these slides have no US dollar copy. The
-fit year is the latest year at or before 2023 in which at least 150
-countries publish spending, the outcome charted and at least two of
-premature NCD, under-five and maternal mortality; a country without a
-value that year is placed at its latest year within five years, against
-that year’s line. Child stunting is measured in household surveys, and
-at most 52 countries report one in any year. Each country therefore
-enters with its latest survey in the ten years to 2023, paired with its
-health spending in the survey year at constant 2023 PPP, and the fit
-uses this pooled cross-section. A gap of 0.5 residual standard
-deviations or more marks better or worse than typical. The comparators
-are the four countries of the region (one million people or more where
-the country has that many) closest in log spending, filled from the
-income group where the region has fewer than four.</p>
+<p>Slides 35 to 38 apply the method from annex slide 39 to four outcomes
+individually, covering maternal mortality, tuberculosis incidence, child
+stunting and under-five mortality. We plot each outcome against current
+health spending per person in PPP international dollars on a log
+spending axis. We fit a least-squares line to show the typical outcome
+at each spending level, mark the country’s gap from the line and name
+four comparators. As on slide 39, we regress the natural log of the
+outcome rate on the base-10 log of spending. We include countries with
+PPP spending data regardless of US dollar data availability because the
+four slides have no US dollar copy. For the annual outcomes, we fit the
+line in the latest year at or before 2023 in which at least 150
+countries report spending, the charted outcome and at least two
+mortality measures from among premature mortality from noncommunicable
+diseases, under-five mortality and maternal mortality. For a country
+without a value in the fit year, we use the country’s latest value
+within five years of the fit year and compare the value with the line
+for the year of observation. At most 52 countries report a household
+survey measure of child stunting in any one year. For stunting, we
+therefore use each country’s latest survey in the ten years to 2023 and
+pair the survey result with health spending in the same year at constant
+2023 PPP. We fit the stunting line to the pooled observations. A gap of
+at least 0.5 residual standard deviations marks performance as better or
+worse than typical. We select the four regional comparators closest in
+log spending. For a country with at least one million people, we limit
+comparators to countries with at least one million people. If the region
+has fewer than four eligible comparators, we fill the remaining places
+from the income group.</p>
 <pre class="r"><code># The measures of the four fits. log: the rate is fitted on its natural log; better is -1 where
 # lower is better; in_score: the measure enters the health score used to pick the country&#39;s year.
 OC_MEASURES &lt;- tibble::tribble(
@@ -14308,17 +14334,18 @@ Mortality Estimation).</td>
 <p><em>Does tax revenue reach 15% of GDP, the level identified for
 countries moving from low to middle income, and how does the government
 share of health spending differ above and below it?</em></p>
-<p>The slide sets every country’s tax revenue as a share of GDP (central
-government, World Development Indicators) against the government share
-of its current health spending, each country at its latest year with
-both values in the five years to the base year of the decomposition. A
-gold line marks the threshold of 15% of GDP identified by Choudhary,
-Ruch and Skrok (2024). The side text compares the median government
-share of the countries at or above the threshold with the median of
-those below it; the comparison is an association across countries, not
-an effect. A country with no tax revenue in the five years is named in
-the lead, and the comparison across countries stands without it. The
-slide has no money and so no US dollar copy.</p>
+<p>We compare central government tax revenue as a share of GDP with the
+government share of current health spending across countries. We take
+tax revenue from the World Development Indicators and use each country’s
+latest year with both measures in the five years to the decomposition
+base year. A gold line marks the threshold of 15% of GDP identified by
+Choudhary, Ruch and Skrok (2024). The text beside the chart compares the
+median government share in countries at or above the threshold with the
+median in countries below the threshold. The comparison describes an
+association across countries. If the focus country has no tax revenue
+data in the five-year window, we note the missing data in the lead and
+compare the remaining countries. The slide uses shares throughout, so
+there is no US dollar copy.</p>
 <pre class="r"><code>F02_THRESHOLD &lt;- 15 # tax revenue, % of GDP (Choudhary, Ruch and Skrok, 2024)
 F02_WINDOW &lt;- 5 # years back from the base year in which a country&#39;s latest pair is taken
 f02_year &lt;- if (isTRUE(ID$ready)) ID$year else MAX_YEAR
