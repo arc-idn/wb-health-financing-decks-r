@@ -4191,15 +4191,21 @@ protection_fit <- if (A1_PPP) PROT_PPP else PROT_USD
 health_z <- gap_fit$health$z
 protection_z <- gap_fit$protection$z
 
-# scores print to two decimals with a sign; one that rounds to zero prints as 0.00
+# Scores print to one decimal with a sign (the significant-digit rule), and to two where one
+# decimal would land on the 0.5 cut-off and so hide which side of it the score falls; a score that
+# rounds to zero prints as 0.0
+z_txt <- function(z) {
+  on_cut_off <- abs(round(abs(z), 1) - 0.5) < 1e-9 & abs(abs(z) - 0.5) > 1e-9
+  ifelse(on_cut_off, num(z, 2, plus = TRUE), num(z, 1, plus = TRUE))
+}
 health_text <- NULL
 if (is.finite(health_z)) {
-  health_text <- paste0("health ", num(health_z, 2, plus = TRUE), " (", gap_fit$health$year, ")")
+  health_text <- paste0("health ", z_txt(health_z), " (", gap_fit$health$year, ")")
 }
 protection_text <- NULL
 if (is.finite(protection_z)) {
   protection_text <- paste0(
-    "protection ", num(protection_z, 2, plus = TRUE), " (survey ", gap_fit$protection$year, ")"
+    "protection ", z_txt(protection_z), " (survey ", gap_fit$protection$year, ")"
   )
 }
 
@@ -4387,7 +4393,7 @@ for (version in versions) {
     no_survey <- "No household survey of financial hardship from health costs is published"
     if (!is.null(oop)) {
       out["Lead"] <- paste0(
-        no_survey, "; out-of-pocket payments were ", num(oop$value, 0, suffix = "%"),
+        no_survey, "; out-of-pocket payments were ", pct_txt(oop$value, 0),
         " of health spending in ", oop$year, "."
       )
     } else {
@@ -4399,7 +4405,7 @@ for (version in versions) {
     } else {
       "of people spent more than 10% of their budget on health"
     }
-    share_text <- num(own$value, 1, suffix = "%")
+    share_text <- pct_txt(own$value)
     if (!is.finite(own$spending)) {
       out["Lead"] <- paste0(
         share_text, " ", what, " in ", own$year, "; government health spending is not",
@@ -4414,7 +4420,7 @@ for (version in versions) {
       comparison <- ""
       if (is.finite(own$expected)) {
         comparison <- paste0(
-          ", against ", num(own$expected, 1, suffix = "%"),
+          ", against ", pct_txt(own$expected),
           " typical at the same government health spending (", per, ")"
         )
       }
@@ -4439,7 +4445,7 @@ for (version in versions) {
         survey_years <- paste0(", surveys ", group$years[1], " to ", group$years[2])
       }
       out["Group median"] <- paste0(
-        "median is ", num(group$median, 1, suffix = "%"), " (latest surveys from ", group$n,
+        "median is ", pct_txt(group$median), " (latest surveys from ", group$n,
         " of ", group$N, " countries", survey_years, ")"
       )
     } else {
@@ -4456,14 +4462,14 @@ for (version in versions) {
       abs(parts$total - own$value) <= 0.05 && abs(parts$impov + parts$large - parts$total) <= 0.05
     if (has_parts) {
       out["Parts, total"] <- paste0(
-        "Of the ", num(parts$total, 1, suffix = "%"), " in ", own$year, ":"
+        "Of the ", pct_txt(parts$total), " in ", own$year, ":"
       )
       out["Parts, impoverishing"] <- paste0(
-        num(parts$impov, 1, suffix = "%"),
+        pct_txt(parts$impov),
         " were pushed into, or further into, poverty by health costs"
       )
       out["Parts, large spending"] <- paste0(
-        num(parts$large, 1, suffix = "%"),
+        pct_txt(parts$large),
         " were not poor but spent over 40% of budget left after basic needs"
       )
     }
@@ -4492,10 +4498,10 @@ for (version in versions) {
         if (is.finite(oop$median) && abs(oop$value - oop$median) < 2) {
           oop_versus <- paste0(", close to the ", ADJ, " median")
         } else if (is.finite(oop$median)) {
-          oop_versus <- paste0("; the ", ADJ, " median is ", num(oop$median, 0, suffix = "%"))
+          oop_versus <- paste0("; the ", ADJ, " median is ", pct_txt(oop$median, 0))
         }
         out["Out of pocket"] <- paste0(
-          "Out-of-pocket payments are ", num(oop$value, 0, suffix = "%"),
+          "Out-of-pocket payments are ", pct_txt(oop$value, 0),
           " of health spending (", oop$year, ")", oop_versus
         )
       }
