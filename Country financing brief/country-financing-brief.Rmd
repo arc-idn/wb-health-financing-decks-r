@@ -3077,9 +3077,10 @@ for (version in versions) {
   gdp <- if (lcu) steps$value[1] * rate else steps$value[1]
   gdp_median <- if (lcu) steps$median[1] * rate else steps$median[1]
 
-  # The printed operands must multiply to the printed result, as on the deck: the steps at two
-  # decimals, else the fiscal stance at three. GDP per person enters as printed: to the unit,
-  # or with three significant figures when it is written in millions or more.
+  # The printed operands must multiply to the printed result, as on the deck. The steps print at
+  # the significant-digit rule (pct_txt with two decimals as the upper bound) and the fiscal
+  # stance to one decimal. GDP per person enters as printed: three significant figures from a
+  # million in words and from 1,000 otherwise (in US$ to the unit).
   word_unit <- case_when(
     !lcu ~ 1,
     abs(gdp) >= 1e12 ~ 1e12,
@@ -3091,48 +3092,36 @@ for (version in versions) {
     gdp_in_words <- gdp / word_unit
     word_digits <- case_when(abs(gdp_in_words) >= 100 ~ 0, abs(gdp_in_words) >= 10 ~ 1, TRUE ~ 2)
     gdp_printed <- round(gdp_in_words, word_digits) * word_unit
+  } else if (lcu && abs(gdp) >= 1000) {
+    gdp_printed <- signif(gdp, 3)
   } else {
     gdp_printed <- round(gdp)
   }
-  product_2 <- gdp_printed
-  product_3 <- gdp_printed
+  product <- gdp_printed
   for (i in 2:nrow(steps)) {
     if (steps$step[i] == "stance") {
-      product_2 <- product_2 * round(steps$value[i], 2)
-      product_3 <- product_3 * round(steps$value[i], 3)
+      product <- product * round(steps$value[i], 1)
     } else {
-      product_2 <- product_2 * (round(steps$value[i], 2) / 100)
-      product_3 <- product_3 * (round(steps$value[i], 2) / 100)
+      product <- product * (round(steps$value[i], pct_dec(steps$value[i], 2)) / 100)
     }
   }
   if (lcu) {
     result <- fmt_money(ghe_per_person)
-    text_2 <- fmt_money(product_2)
-    text_3 <- fmt_money(product_3)
+    text_product <- fmt_money(product)
   } else {
     # in US$ the deck prints two decimals below US$10 and whole dollars above
     result <- num(ghe_per_person, ifelse(ghe_per_person < 10, 2, 0), prefix = "US$")
-    text_2 <- num(product_2, ifelse(product_2 < 10, 2, 0), prefix = "US$")
-    text_3 <- num(product_3, ifelse(product_3 < 10, 2, 0), prefix = "US$")
+    text_product <- num(product, ifelse(product < 10, 2, 0), prefix = "US$")
   }
-  stance_digits <- if (text_2 != result && text_3 == result) 3 else 2
 
   # Each step and its median as printed: GDP per person in money, the fiscal stance as a
   # number, the other steps in %
   is_stance <- steps$step == "stance"
-  steps$value_text <- ifelse(
-    is_stance,
-    num(steps$value, stance_digits),
-    num(steps$value, 2, suffix = "%")
-  )
-  steps$median_text <- ifelse(
-    is_stance,
-    num(steps$median, stance_digits),
-    num(steps$median, 2, suffix = "%")
-  )
+  steps$value_text <- ifelse(is_stance, num(steps$value, 1), pct_txt(steps$value, 2))
+  steps$median_text <- ifelse(is_stance, num(steps$median, 1), pct_txt(steps$median, 2))
   if (lcu) {
-    steps$value_text[1] <- fmt_money(gdp, exact = TRUE)
-    steps$median_text[1] <- fmt_money(gdp_median, exact = TRUE)
+    steps$value_text[1] <- fmt_money(gdp)
+    steps$median_text[1] <- fmt_money(gdp_median)
   } else {
     steps$value_text[1] <- num(gdp, 0, prefix = "US$")
     steps$median_text[1] <- num(gdp_median, 0, prefix = "US$")
@@ -3140,7 +3129,7 @@ for (version in versions) {
 
   # GDP per person against its median: in PPP on the local-currency slide, in US$ otherwise
   if (lcu && isTRUE(is.finite(Q09$gdp_ppp_ratio))) {
-    gdp_versus <- paste0(num(Q09$gdp_ppp_ratio, 2), NB, "× the median, PPP")
+    gdp_versus <- paste0(num(Q09$gdp_ppp_ratio, ifelse(abs(Q09$gdp_ppp_ratio) < 10, 1, 0)), NB, "× the median, PPP")
   } else if (lcu) {
     gdp_versus <- "PPP median not available"
   } else if (Q09$peer_ok && is.finite(steps$median[1])) {
@@ -3164,7 +3153,7 @@ for (version in versions) {
 
   # the result against its median, in the same way
   if (lcu && isTRUE(is.finite(Q09$ghe_ppp_ratio))) {
-    ghe_versus <- paste0(num(Q09$ghe_ppp_ratio, 2), NB, "× the median, PPP")
+    ghe_versus <- paste0(num(Q09$ghe_ppp_ratio, ifelse(abs(Q09$ghe_ppp_ratio) < 10, 1, 0)), NB, "× the median, PPP")
   } else if (lcu) {
     ghe_versus <- "PPP median not available"
   } else if (Q09$peer_ok && is.finite(Q09$peer_med)) {
@@ -3184,9 +3173,9 @@ for (version in versions) {
     out["Year and currency"] <- paste0(identity_year, ", current US$")
   }
   out["Income-group countries"] <- paste0("countries (", Q09$N, ")")
-  if (text_2 != result && text_3 != result && is.finite(product_2)) {
+  if (text_product != result && is.finite(product)) {
     out["Rounded product"] <- paste0(
-      "The rounded figures multiply to ", text_2, "; the exact product is ", result, "."
+      "The rounded figures multiply to ", text_product, "; the exact product is ", result, "."
     )
   }
 
