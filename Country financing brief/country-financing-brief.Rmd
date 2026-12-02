@@ -2394,7 +2394,9 @@ pct_dec <- function(x, dec = 1) {
     return(numeric(0))
   }
   a <- abs(x)
-  rule <- ifelse(a == 0, 0, ifelse(a >= 9.95, 0, ifelse(a >= 0.995, 1, pmax(1, 1 - floor(log10(a))))))
+  rule <- ifelse(
+    a == 0, 0, ifelse(a >= 9.95, 0, ifelse(a >= 0.995, 1, pmax(1, 1 - floor(log10(a)))))
+  )
   d <- pmin(dec, rule)
   ifelse(is.finite(a) & a > 0 & round(a, d) == 0, rule, ifelse(is.finite(a), d, dec))
 }
@@ -3160,7 +3162,9 @@ for (version in versions) {
 
   # GDP per person against its median: in PPP on the local-currency slide, in US$ otherwise
   if (lcu && isTRUE(is.finite(Q09$gdp_ppp_ratio))) {
-    gdp_versus <- paste0(num(Q09$gdp_ppp_ratio, ifelse(abs(Q09$gdp_ppp_ratio) < 10, 1, 0)), NB, "× the median, PPP")
+    gdp_versus <- paste0(
+      num(Q09$gdp_ppp_ratio, ifelse(abs(Q09$gdp_ppp_ratio) < 10, 1, 0)), NB, "× the median, PPP"
+    )
   } else if (lcu) {
     gdp_versus <- "PPP median not available"
   } else if (Q09$peer_ok && is.finite(steps$median[1])) {
@@ -3184,7 +3188,9 @@ for (version in versions) {
 
   # the result against its median, in the same way
   if (lcu && isTRUE(is.finite(Q09$ghe_ppp_ratio))) {
-    ghe_versus <- paste0(num(Q09$ghe_ppp_ratio, ifelse(abs(Q09$ghe_ppp_ratio) < 10, 1, 0)), NB, "× the median, PPP")
+    ghe_versus <- paste0(
+      num(Q09$ghe_ppp_ratio, ifelse(abs(Q09$ghe_ppp_ratio) < 10, 1, 0)), NB, "× the median, PPP"
+    )
   } else if (lcu) {
     ghe_versus <- "PPP median not available"
   } else if (Q09$peer_ok && is.finite(Q09$peer_med)) {
@@ -5363,7 +5369,8 @@ if (!is.null(MED$avail)) {
 PAYERS <- NULL # the payers of the latest year with a split, for the pie
 if (!MED$ready) {
   MED_LEAD <- paste0(
-    "WHO health accounts do not publish spending on medicines for ", SHORT_NAME, " up to ", MAX_YEAR,
+    "WHO health accounts do not publish spending on medicines for ", SHORT_NAME, " up to ",
+    MAX_YEAR,
     ", nor who pays for medicines."
   )
   out["Medicines message"] <- MED_LEAD
@@ -6911,7 +6918,8 @@ Q11_VALUES <- function(lcu, tag = NULL) {
   if (!is.null(tag)) out["Annex tag"] <- paste("Annex", tag)
   if (!FUND$ready) {
     out["Lead"] <- paste0(
-      "Not available: the fiscal space projection for ", SHORT_NAME, " is not available, so the extra ",
+      "Not available: the fiscal space projection for ", SHORT_NAME,
+      " is not available, so the extra ",
       "funding and what it would buy cannot be shown."
     )
     out["Message"] <- paste0(
@@ -7218,19 +7226,20 @@ The key messages come first in the deck and quote six later slides: the fiscal c
 # Fixed wording of the slide that carries digits
 TEMPLATE_B <- c(TEMPLATE_B, "\\+0\\.5 point\\)", "\\+1 point\\)")
 
-K01_NAMES <- c(rev = "revenue mobilisation", stance = "fiscal stance", spend = "government spending")
+K01_NAMES <- c(
+  rev = "revenue mobilisation", stance = "fiscal stance", spend = "government spending"
+)
 # "a, b and c": the deck's list of names
 k01_list <- function(x) knitr::combine_words(x, and = " and ", oxford_comma = FALSE)
-k01_points <- list()
+k01_points <- character()
 # one point: the finding, its detail without the final full stop, and the slide it comes from
 k01_add <- function(key, finding, detail) {
   slide <- SLOT[[key]]
   if (is.null(slide) || is.na(slide) || is.null(finding) || is.null(detail)) {
     return(invisible(NULL))
   }
-  k01_points[[length(k01_points) + 1]] <<- paste0(
-    finding, " ", sub("\\.$", "", detail), " (slide ", slide, ")."
-  )
+  point <- paste0(finding, " ", sub("\\.$", "", detail), " (slide ", slide, ").")
+  assign("k01_points", c(k01_points, point), envir = globalenv())
   invisible(NULL)
 }
 
@@ -7285,8 +7294,10 @@ if (!is.null(TR$dec) && is.finite(TR$dec[["total"]])) {
     k01_add(
       "a3",
       paste0(
-        "Real government health spending per person ", ifelse(TR$dec[["total"]] >= 0, "rose", "fell"),
-        " ", num(abs(TR$dec[["total"]]), 1), "% a year from ", TR$window$y0, " to ", TR$window$y1, "."
+        "Real government health spending per person ",
+        ifelse(TR$dec[["total"]] >= 0, "rose", "fell"),
+        " ", num(abs(TR$dec[["total"]]), 1), "% a year from ", TR$window$y0, " to ", TR$window$y1,
+        "."
       ),
       paste0(
         "Annual contributions: ", k01_list(paste(names(parts), contribution(parts))),
@@ -7300,7 +7311,9 @@ if (!is.null(TR$dec) && is.finite(TR$dec[["total"]])) {
 sdg_known <- Filter(function(r) r$status != "na", sdg_rows)
 if (length(sdg_known) > 0) {
   k01_status <- vapply(sdg_known, function(r) r$status, "")
-  k01_nouns <- function(status) vapply(sdg_known[k01_status %in% status], function(r) r$spec$noun, "")
+  k01_nouns <- function(status) {
+    vapply(sdg_known[k01_status %in% status], function(r) r$spec$noun, "")
+  }
   k01_counts <- c(sum(k01_status == "met"), sum(k01_status == "on"), sum(k01_status == "off"))
   k01_verbs <- c("has met", "is on track for", "is off track for")
   some <- if (length(sdg_known) == length(sdg_rows)) "" else " with data"
@@ -7323,15 +7336,19 @@ if (length(sdg_known) > 0) {
       if (length(on_or_met) > 0) paste0("; met or on track: ", k01_list(on_or_met)) else "", "."
     )
   } else {
-    paste0("Met or on track for: ", k01_list(on_or_met), "; paths to 2030 are illustrative, not forecasts.")
+    paste0(
+      "Met or on track for: ", k01_list(on_or_met),
+      "; paths to 2030 are illustrative, not forecasts."
+    )
   }
   k01_add("o05", head_text, detail)
 }
 
 # 4. Financial protection (slide 12): the survey rate and the typical rate at the same spending
 protection <- PROT_PPP$country
-if (!is.na(protection$measure) && is.finite(protection$value) && is.finite(protection$expected) &&
-  is.finite(protection$spending)) {
+protection_known <- !is.na(protection$measure) && is.finite(protection$value) &&
+  is.finite(protection$expected) && is.finite(protection$spending)
+if (protection_known) {
   measure <- if (protection$measure == "hardship") {
     "faced financial hardship from health costs"
   } else {
@@ -7404,7 +7421,9 @@ if (isTRUE(f06$ready) && nrow(f06$rows) >= 2) {
       if (direction == "stay") {
         paste0("stay near ", pct_txt(first_year$pct_oop))
       } else {
-        paste0(direction, " from ", pct_txt(first_year$pct_oop), " to ", pct_txt(last_year_row$pct_oop))
+        paste0(
+          direction, " from ", pct_txt(first_year$pct_oop), " to ", pct_txt(last_year_row$pct_oop)
+        )
       }, "."
     ),
     paste0(
@@ -7417,7 +7436,9 @@ if (isTRUE(f06$ready) && nrow(f06$rows) >= 2) {
 out <- unlist(k01_points)
 if (length(out) == 0) out <- "Key findings are unavailable for this profile."
 names(out) <- paste("Point", seq_along(out))
-out["Source"] <- "The country profile slides named in brackets; each slide gives its sources and methods."
+out["Source"] <- paste0(
+  "The country profile slides named in brackets; each slide gives its sources and methods."
+)
 slide_values[[SLOT[["k01"]]]] <- out
 show_values(SLOT[["k01"]])
 ```
