@@ -4852,330 +4852,308 @@ if (!is.null(Q10_MAIN$rows)) {
 }
 ```
 
-## 15. What could additional health expenditure achieve?
+## How much more funding is needed, and what would it buy?
 
-The two fiscal scenarios are evaluated at the final projection horizon. Additional annual government health expenditure is measured relative to a baseline in which 2023 per capita spending remains unchanged. Potentially averted deaths are illustrated using an expenditure-mortality elasticity of -0.13, and the associated economic value is estimated through a full-income framework. Applying this cross-country association to projected deaths in `r poss(SHORT)` assumes an immediate, proportionate mortality reduction across age groups, without allowing for implementation delays or differences in intervention effectiveness. These values are illustrative rather than forecasts; programme-specific costing and impact modelling would be needed to estimate the returns to a concrete national investment package.
+How much more funding is needed, and what would it buy? The two fiscal scenarios are evaluated at the final projection horizon: scenario 1 is the passive path and scenario 2 adds the health priority ladder, both taken from the fiscal space projection. Additional annual government health expenditure is measured relative to a baseline in which 2023 per capita spending remains unchanged. Potentially averted deaths are illustrated using an expenditure-mortality elasticity of -0.13, and the associated economic value is estimated through a full-income framework. Applying this cross-country association to projected deaths in `r poss(SHORT)` assumes an immediate, proportionate mortality reduction across age groups, without allowing for implementation delays or differences in intervention effectiveness. These values are illustrative rather than forecasts; programme-specific costing and impact modelling would be needed to estimate the returns to a concrete national investment package.
 
-```{r slide-15-funding-needed}
-# neither scenario changes spending (within half a percent of the base level)
-FLAT <- FUND$ready && all(abs(FUND$last$dg) <= 0.005 * FUND$base$ghe)
+```{r slide-q11-funding-needed}
+# Fixed wording of the slide that carries digits
+TEMPLATE_B <- c(TEMPLATE_B, "\\+0\\.5 points by", "\\+1 by", "\\+1\\.5 by")
 
-# We build slide 15 in local currency at 2023 prices, and the same slide in US$ for annex A7
-# (slide 23)
-SLIDE15 <- list()
-versions <- if (LCU_MAIN) c("main", "annex") else "main"
-for (version in versions) {
-  lcu <- version == "main" && LCU_MAIN
-  currency <- if (lcu) "local" else "US$"
-  if (!FUND$ready) {
-    message_text <- paste0(
-      "Not available: the fiscal space projection for ", SHORT, " is not available, so the",
-      " extra funding and what it would buy cannot be shown."
-    )
-    SLIDE15[[version]] <- list(values = c("Message" = message_text))
-    next
-  }
-  base_year <- FUND$base$year
-  base <- FUND$base$ghe
-  last_horizon <- FUND$last # the last horizon: one row per scenario
-  if (lcu) {
-    rate <- to_lcu$factor[match(base_year, to_lcu$year)]
-    base <- base * rate
-    for (k in c("ghe", "dg", "extra", "full")) {
-      last_horizon[[k]] <- last_horizon[[k]] * rate
-    }
-  }
-  passive <- last_horizon[last_horizon$scenario == "trend", ] # scenario 1, health's share held
-  reprio <- last_horizon[last_horizon$scenario == "priority", ] # scenario 2, health's share rising
-  horizon_year <- last_horizon$year[1]
-
-  # money: the change per person (and the base level), and the total a year
-  per_person <- c(
-    passive = fmt_money(abs(passive$dg), currency),
-    reprio = fmt_money(abs(reprio$dg), currency),
-    base = fmt_money(abs(base), currency)
-  )
-  # Totals in US$ round to two significant figures, in billions from US$1 billion and in
-  # millions from US$100,000
-  total <- c()
-  for (k in c("passive", "reprio")) {
-    amount <- if (k == "passive") abs(passive$extra) else abs(reprio$extra)
-    rounded <- signif(amount, 2)
-    if (!is.finite(amount)) {
-      total[k] <- NA_TXT
-    } else if (lcu) {
-      total[k] <- fmt_money(amount)
-    } else if (amount >= 1e9) {
-      total[k] <- paste0("US$", num(rounded / 1e9, if (amount >= 1e10) 0 else 1), " billion")
-    } else if (amount >= 1e5) {
-      total[k] <- paste0("US$", num(rounded / 1e6, if (amount >= 1e6) 0 else 1), " million")
+# two or three significant figures, as the deck rounds an illustrative amount
+sig_round <- function(x, digits = 2) signif(x, digits)
+# deaths as printed: "under 1", the unit below 10, two significant figures above
+deaths_text <- function(x) {
+  a <- abs(x)
+  vapply(a, function(v) {
+    if (!is.finite(v)) NA_TXT else if (v < 1) "under 1" else num(if (v >= 10) signif(v, 2) else floor(v + 0.5), 0)
+  }, "")
+}
+# a US$ total a year, in words, to two significant figures
+usd_total <- function(x) {
+  vapply(abs(x), function(a) {
+    if (!is.finite(a)) {
+      NA_TXT
+    } else if (a >= 1e9) {
+      paste0("US$", num(signif(a, 2) / 1e9, ifelse(a >= 1e10, 0, 1)), " billion")
+    } else if (a >= 1e6) {
+      paste0("US$", num(signif(a, 2) / 1e6, 0), " million")
+    } else if (a >= 1e5) {
+      paste0("US$", num(signif(a, 2) / 1e6, 1), " million")
     } else {
-      total[k] <- paste0("US$", num(rounded, 0))
+      paste0("US$", num(signif(a, 2), 0))
     }
-  }
-  # deaths averted as printed: "under 1", the unit below 10, two significant figures above
-  deaths <- abs(last_horizon$averted)
-  deaths_rounded <- ifelse(deaths >= 10, signif(deaths, 2), deaths)
-  deaths_text <- ifelse(deaths < 1, "under 1", num(deaths_rounded, 0))
-  deaths_text[!is.finite(last_horizon$averted)] <- NA_TXT
-  more_or_fewer <- ifelse(last_horizon$averted > 0, "fewer", "more")
-  deaths_part <- ifelse(
-    is.finite(last_horizon$averted) & deaths >= 1,
-    paste0("; illustratively, about <b>", deaths_text, "</b> ", more_or_fewer, " deaths a year"),
-    ""
-  )
-  names(deaths_part) <- c("passive", "reprio")
-  flat <- all(abs(last_horizon$dg) <= 0.005 * base)
+  }, "")
+}
+# a US$ amount in millions or billions for a chart label: two significant figures (one below 0.1)
+usd_chart <- function(x, divisor) {
+  vapply(x / divisor, function(m) {
+    a <- abs(m)
+    if (!is.finite(m)) {
+      NA_TXT
+    } else if (a >= 10) {
+      num(signif(m, 2), 0)
+    } else if (a >= 1) {
+      num(signif(m, 2), 1)
+    } else if (a >= 0.095) {
+      num(signif(m, 1), 1)
+    } else if (a >= 0.01) {
+      num(signif(m, 1), 2)
+    } else {
+      "0"
+    }
+  }, "")
+}
+# the money of a chart in the local currency: no decimal from 10, one below 10, two below 1
+chart_num <- function(x) {
+  vapply(x, function(v) if (!is.finite(v)) NA_TXT else num(v, ifelse(abs(v) >= 10, 0, ifelse(abs(v) >= 1, 1, 2))), "")
+}
+
+Q11_VALUES <- function(lcu, tag = NULL) {
+  k <- make_kit(lcu)
   out <- c()
-
-  # The lead: the longest wording estimated to fit two lines, else the first within the
-  # deck's limit of 192 characters
-  if (abs(reprio$dg - passive$dg) <= 0.005 * base) {
-    # the two scenarios end in the same place
-    total_text <- if (is.finite(passive$extra)) paste0(" (<b>", total[["passive"]], "</b>)") else ""
-    if (passive$dg >= 0) {
-      change <- paste0("add <b>", per_person[["passive"]], "</b> a person a year over ", base_year)
-    } else {
-      change <- paste0(
-        "leave spending <b>", per_person[["passive"]], "</b> a person a year below ", base_year
-      )
-    }
-    both_end <- paste0("By <b>", horizon_year, "</b>, both scenarios would ", change, total_text)
-    options <- c(
-      paste0(both_end, ": health's budget share is already high", deaths_part[["passive"]], "."),
-      paste0(both_end, deaths_part[["passive"]], "."),
-      paste0(both_end, ".")
+  if (!is.null(tag)) out["Annex tag"] <- paste("Annex", tag)
+  if (!FUND$ready) {
+    out["Lead"] <- paste0(
+      "Not available: the fiscal space projection for ", CNAME, " is not available, so the extra ",
+      "funding and what it would buy cannot be shown."
     )
+    out["Message"] <- "Both scenarios, Passive and Passive plus the priority ladder, use the government health spending projection from the fiscal space slide."
+    return(list(values = out))
+  }
+  b_year <- FUND$base$year
+  base_ghe <- k$conv(FUND$base$ghe, b_year)
+  # the two scenarios at the last horizon, in the slide's currency
+  last_rows <- FUND$last
+  for (column in c("ghe", "dg", "extra", "full")) {
+    last_rows[[column]] <- k$conv(last_rows[[column]], b_year)
+  }
+  passive <- last_rows[last_rows$scenario == "trend", ]
+  ladder <- last_rows[last_rows$scenario == "priority", ]
+  horizon_year <- last_rows$year[1]
+  per_person <- function(v) k$pp(abs(v))
+  total_text <- function(v) if (lcu) fmt_money(abs(v)) else usd_total(v)
+  flat <- all(abs(last_rows$dg) <= 0.005 * base_ghe)
+  deaths_part <- function(r) {
+    if (is.finite(r$averted) && abs(r$averted) >= 1) {
+      paste0(
+        "; illustratively, about <b>", deaths_text(r$averted), "</b> ",
+        if (r$averted > 0) "fewer" else "more", " deaths a year"
+      )
+    } else {
+      ""
+    }
+  }
+  # "add US$X a person a year over 2023" or "leave spending US$X a person a year below 2023"
+  change_of <- function(r, y = TRUE) {
+    at <- if (y) paste0(if (r$dg >= 0) " over " else " below ", b_year) else ""
+    if (r$dg >= 0) {
+      paste0("add <b>", per_person(r$dg), "</b> per person a year", at)
+    } else {
+      paste0("leave spending <b>", per_person(r$dg), "</b> per person a year", at)
+    }
+  }
+  verb <- function(r) {
+    if (r$dg >= 0) {
+      paste0("adds <b>", per_person(r$dg), "</b> per person a year over ", b_year)
+    } else {
+      paste0("leaves spending <b>", per_person(r$dg), "</b> per person a year below ", b_year)
+    }
+  }
+  plain_length <- function(x) nchar(strip_tags(x))
+  main <- ladder
+  total_main <- if (is.finite(main$extra)) paste0(" (<b>", total_text(main$extra), "</b>)") else ""
+  against <- paste0(
+    ", against ", if (passive$dg < 0) "a fall of " else "", "<b>", per_person(passive$dg),
+    "</b> in the passive scenario"
+  )
+  if (abs(ladder$dg - passive$dg) <= 0.005 * base_ghe) {
+    # both scenarios end in the same place
+    total1 <- if (is.finite(passive$extra)) paste0(" (<b>", total_text(passive$extra), "</b>)") else ""
+    both <- paste0("By <b>", horizon_year, "</b>, both scenarios would ", change_of(passive), total1)
     if (flat) {
       lead <- paste0(
-        "By <b>", horizon_year, "</b>, neither scenario changes government health spending",
-        " per person from its ", base_year, " level (<b>", per_person[["base"]],
-        "</b>), so there is no extra funding to value."
+        "By <b>", horizon_year, "</b>, neither scenario changes government health spending per ",
+        "person from its ", b_year, " level (<b>", per_person(base_ghe), "</b>), so there is no ",
+        "extra funding to value."
       )
     } else {
-      short_enough <- which(nchar(gsub("<[^>]+>", "", options)) <= 192)
-      lead <- options[c(short_enough, length(options))[1]]
+      options <- c(
+        paste0(both, ": health's share of government spending is already high", deaths_part(passive), "."),
+        paste0(both, deaths_part(passive), "."),
+        paste0(both, ".")
+      )
+      lead <- options[c(which(vapply(options, plain_length, 0) <= 192), length(options))[1]]
     }
   } else {
-    total_text <- if (is.finite(reprio$extra)) paste0(" (<b>", total[["reprio"]], "</b>)") else ""
-    against <- paste0(
-      ", against ", if (passive$dg < 0) "a fall of " else "", "<b>", per_person[["passive"]],
-      "</b> in the Passive scenario"
-    )
-    rise <- reprio$dg >= 0
-    if (rise) {
-      adds <- paste0("adds <b>", per_person[["reprio"]], "</b> a person a year over ", base_year)
-    } else {
-      adds <- paste0(
-        "leaves spending <b>", per_person[["reprio"]], "</b> a person a year below ", base_year
-      )
-    }
-    reprioritisation <- paste0("illustrative reprioritisation ", adds, total_text, against)
-    options <- c(
+    medium <- c(
       paste0(
-        "By <b>", horizon_year, "</b> (medium-term outlook), ", reprioritisation,
-        deaths_part[["reprio"]], "."
+        "By <b>", horizon_year, "</b> (medium-term outlook), the priority ladder ", verb(main),
+        total_main, against, deaths_part(main), "."
       ),
-      paste0("By <b>", horizon_year, "</b>, ", reprioritisation, deaths_part[["reprio"]], "."),
-      paste0("By <b>", horizon_year, "</b>, ", reprioritisation, ".")
+      paste0("By <b>", horizon_year, "</b>, the priority ladder ", verb(main), total_main, against, deaths_part(main), "."),
+      paste0("By <b>", horizon_year, "</b>, the priority ladder ", verb(main), total_main, against, ".")
     )
-    # two lines at 27 px: in US$ bold figures count wider too, and the margin is 8% (6% in
-    # local currency)
-    widths <- sapply(options, lead_width, bold_figures_wider = !lcu)
-    fitting <- options[widths <= 2 * 1380 * (if (lcu) 0.94 else 0.92)]
-    add <- paste0(
-      if (rise) "add " else "leave spending ", "<b>", per_person[["reprio"]], "</b> a person a year"
-    )
-    over_or_below <- paste0(if (rise) " over " else " below ", base_year)
-    prioritising <- paste0("By <b>", horizon_year, "</b>, prioritising health would ", add)
-    fallback <- c(
-      paste0(prioritising, over_or_below, total_text, against, deaths_part[["reprio"]], "."),
-      paste0(prioritising, total_text, against, deaths_part[["reprio"]], "."),
-      paste0(prioritising, over_or_below, total_text, against, ".")
-    )
+    # the longest variant whose estimated width fits two lines of the answer; in local currency
+    # the bold figures keep their regular width and 6% is left for the line break
+    widths <- vapply(medium, lead_width, 0, bold_figures_wider = !lcu)
+    fitting <- medium[widths <= 2 * 1380 * (if (lcu) 0.94 else 0.92)]
     if (length(fitting) > 0) {
       lead <- fitting[1]
     } else {
-      short_enough <- which(nchar(gsub("<[^>]+>", "", fallback)) <= 192)
-      lead <- fallback[c(short_enough, length(fallback))[1]]
+      who <- "prioritising health"
+      fallback <- c(
+        paste0("By <b>", horizon_year, "</b>, ", who, " would ", change_of(main), total_main, against, deaths_part(main), "."),
+        paste0("By <b>", horizon_year, "</b>, ", who, " would ", change_of(main, FALSE), total_main, against, deaths_part(main), "."),
+        paste0("By <b>", horizon_year, "</b>, ", who, " would ", change_of(main), total_main, against, ".")
+      )
+      lead <- fallback[c(which(vapply(fallback, plain_length, 0) <= 192), length(fallback))[1]]
     }
   }
-  out["Lead"] <- gsub("<[^>]+>", "", lead) # the bold marks only served the width estimate
+  out["Lead"] <- strip_tags(lead)
 
-  # the two scenario cards
-  base_share <- FUND$share0
-  out["Card 1"] <- paste0("health's budget share stays at ", num(base_share, 1, suffix = "%"))
+  # --- the two scenario cards ---
+  share0 <- FUND$share0
+  share_end <- ladder$share
   growth_source <- PROJ$growth$source
-  out["Card 1 assumption"] <- case_when(
-    growth_source == "weo" & PROJ$budget == "weo" ~
-      "the economy and the budget follow IMF projections",
-    growth_source == "weo" ~
-      paste0("IMF growth; the budget stays at its ", base_year, " share of GDP"),
-    growth_source == "past" & PROJ$budget == "weo" ~
-      "past growth continues; the budget follows the IMF",
-    growth_source == "past" ~
-      "past growth continues; the budget keeps its share of GDP",
-    TRUE ~ "no growth series: the economy is held at its base level"
+  budget_source <- PROJ$budget
+  assumption1 <- if (growth_source == "weo" && budget_source == "weo") {
+    "the economy and the budget follow IMF projections"
+  } else if (growth_source == "weo") {
+    paste0("IMF growth; the budget stays at its ", b_year, " share of GDP")
+  } else if (growth_source == "past") {
+    if (budget_source == "weo") "past growth continues; the budget follows the IMF" else "past growth continues; the budget keeps its share of GDP"
+  } else {
+    "no growth series: the economy is held at its base level"
+  }
+  ladder_rows <- FUND$rows[FUND$rows$scenario == "priority", ]
+  steps_at <- ladder_rows$share - share0
+  steps_at_horizon <- steps_at[steps_at > 1e-9]
+  step_years <- ladder_rows$year[steps_at > 1e-9]
+  step_text <- vapply(seq_along(steps_at_horizon), function(i) {
+    step <- steps_at_horizon[i]
+    paste0(
+      "+", num(step, ifelse(abs(step - round(step)) < 0.05, 0, 1)),
+      if (i == 1) paste0(" point", if (abs(step - 1) < 1e-9) "" else "s") else "", " by ", step_years[i]
+    )
+  }, "")
+  assumption2 <- if (length(step_text) > 0) {
+    paste0("the health priority ladder, ", paste(step_text, collapse = ", "))
+  } else {
+    "the health priority ladder"
+  }
+  out["Card 1"] <- paste0(
+    "Scenario 1. Passive Key lever: none; health's share of government spending stays at ",
+    num(share0, 1, suffix = "%"), " Assumption: ", assumption1
   )
-  if (FUND$capped) {
-    out["Card 2"] <- paste0(
-      "health's budget share, ", num(base_share, 1, suffix = "%"),
-      ", is above the world top quarter (",
-      num(FUND$ceiling, 1, suffix = "%"), ")"
-    )
-  } else {
-    out["Card 2"] <- paste0(
-      "health's budget share, ", num(base_share, 1, suffix = "%"), " in ", base_year, " to ",
-      num(reprio$share, 1, suffix = "%"), " in ", horizon_year
-    )
-    step <- if (is.finite(FUND$step) && FUND$step > 0) FUND$step else NA_real_
-    at_ceiling <- is.finite(FUND$ceiling) && is.finite(reprio$share) &&
-      reprio$share >= FUND$ceiling - 1e-6
-    if (at_ceiling) {
-      out["Card 2 assumption"] <- paste0(
-        "capped at ", num(FUND$ceiling, 1, suffix = "%"), ", the world top quarter"
-      )
-    } else if (is.finite(step)) {
-      step_digits <- if (abs(step - round(step)) < 0.05) 0 else 1
-      points_word <- if (abs(step - 1) < 0.05) " point" else " points"
-      from_year <- if (PROJ$start > base_year) paste0(" from ", PROJ$start + 1) else ""
-      out["Card 2 assumption"] <- paste0(
-        "+", num(step, step_digits), points_word, " a year", from_year
-      )
-    }
-  }
-
-  # The three panels: extra spending, deaths averted and the value of those lives, in a unit
-  # that suits their size
-  biggest <- max(0, abs(c(last_horizon$extra, last_horizon$full)), na.rm = TRUE)
-  if (lcu) {
-    divisor <- case_when(
-      biggest >= 1e12 ~ 1e12,
-      biggest >= 1e9 ~ 1e9,
-      biggest >= 1e6 ~ 1e6,
-      TRUE ~ 1
-    )
-    unit_word <- case_when(
-      divisor == 1e12 ~ " trillion",
-      divisor == 1e9 ~ " billion",
-      divisor == 1e6 ~ " million",
-      TRUE ~ ""
-    )
-    unit <- paste0(CODE, unit_word)
-  } else {
-    divisor <- if (biggest >= 1e11) 1e9 else 1e6
-    unit <- paste("US$", if (divisor == 1e9) "billion" else "million")
-  }
-  # The panel amounts as printed (extra spending, then the value of lives, each for scenarios
-  # 1 and 2): the chart's rounding in local currency; in US$ millions or billions, two
-  # significant figures (one below 0.1)
-  amounts <- c(last_horizon$extra, last_horizon$full) / divisor
-  if (lcu) {
-    amount_text <- case_when(
-      abs(amounts) >= 10 ~ num(amounts, 0),
-      abs(amounts) >= 1 ~ num(amounts, 1),
-      TRUE ~ num(amounts, 2)
-    )
-  } else {
-    amount_text <- case_when(
-      abs(amounts) >= 10 ~ num(signif(amounts, 2), 0),
-      abs(amounts) >= 1 ~ num(signif(amounts, 2), 1),
-      abs(amounts) >= 0.095 ~ num(signif(amounts, 1), 1),
-      abs(amounts) >= 0.01 ~ num(signif(amounts, 1), 2),
-      TRUE ~ "0"
-    )
-  }
-  amount_text[!is.finite(amounts)] <- NA_TXT
+  out["Card 2"] <- paste0(
+    "Scenario 2. Passive plus the priority ladder Key lever: health's share of government ",
+    "spending, ", num(share0, 1, suffix = "%"), " in ", b_year, " to ", num(share_end, 1, suffix = "%"),
+    " in ", horizon_year, " Assumption: ", assumption2
+  )
+  # --- the three panels ---
+  neg <- any(last_rows$dg < 0)
+  held <- if (lcu) paste0("; ", CUR_NAME, " at ", BASE, " prices (", RATE_TEXT, ")") else paste0(", US$ of ", b_year)
   if (flat) {
-    no_growth <- if (PROJ$growth$source == "none") ": no growth projection is available" else ""
-    already_high <- ""
-    if (FUND$capped) {
-      already_high <- paste0(
-        ", and health already takes ", num(base_share, 1, suffix = "%"),
-        " of government spending, above the world top quarter"
-      )
-    }
     out["No change"] <- paste0(
-      "Neither path raises government health spending per person by ", horizon_year, no_growth,
-      already_high, "."
+      "Neither path raises government health spending per person by ", horizon_year,
+      if (growth_source == "none") ": no growth projection is available" else "",
+      ". The extra funding, and what it would buy, is therefore zero in global data; a national ",
+      "plan would set its own path."
     )
   } else {
-    for (i in 1:2) {
-      name <- paste("Scenario", i)
-      out[paste("Extra spending,", name)] <- amount_text[i]
-      if (FUND$health_ready) {
-        minus <- if (isTRUE(last_horizon$averted[i] <= -1)) "-" else ""
-        out[paste("Deaths averted,", name)] <- paste0(minus, deaths_text[i])
-      }
-      if (FUND$value_ready) {
-        out[paste("Value of lives,", name)] <- amount_text[i + 2]
-      }
-    }
-    out["Panel unit"] <- paste0(
-      "Extra government health spending in ", horizon_year, ", ", unit, " a year"
-    )
-    out["Deaths panel"] <- paste0("Deaths averted in ", horizon_year, ", illustrative")
-    prices_note <- if (lcu) {
-      paste0("; ", CUR_NAME, " at ", BASE, " prices (", RATE_TEXT, ")")
+    big <- max(0, abs(c(last_rows$extra, last_rows$full)[is.finite(c(last_rows$extra, last_rows$full))]))
+    if (lcu) {
+      scale <- c(1e12, 1e9, 1e6)
+      words <- c("trillion", "billion", "million")
+      i <- which(big >= scale)[1]
+      divisor <- if (is.na(i)) 1 else scale[i]
+      unit <- if (is.na(i)) CODE else paste(CODE, words[i])
+      money_label <- function(x) chart_num(x / divisor)
     } else {
-      paste0(", US$ of ", base_year)
+      divisor <- if (big >= 1e11) 1e9 else 1e6
+      unit <- paste("US$", if (divisor == 1e9) "billion" else "million")
+      money_label <- function(x) usd_chart(x, divisor)
     }
-    out["Figure note"] <- paste0(
-      "Against ", base_year, " government health spending per person held constant", prices_note
+    # scenario 1 and scenario 2, in this order
+    ordered <- rbind(passive, ladder)
+    why <- paste0(
+      "Not available: ",
+      {
+        missing_what <- c(
+          if (is.null(FUND$che)) "health spending from all sources",
+          if (nrow(filter(wpp, iso3 == ISO)) == 0 || !any(is.finite(FUND$rows$deaths))) "projected deaths",
+          if (is.null(FUND$gdp)) "income per person"
+        )
+        if (length(missing_what) > 0) paste(missing_what, collapse = ", ") else "projected deaths"
+      },
+      "."
+    )
+    panel_values <- list(
+      extra = money_label(ordered$extra),
+      averted = ifelse(is.finite(ordered$averted), paste0(ifelse(ordered$averted <= -1, "-", ""), deaths_text(ordered$averted)), NA_TXT),
+      full = money_label(ordered$full)
+    )
+    out["Panel 1 title"] <- paste0("Extra government health spending in ", horizon_year, ", ", unit, " a year")
+    out["Panel 2 title"] <- paste0("Deaths averted in ", horizon_year, ", illustrative")
+    out["Panel 3 title"] <- paste0("Economic value of those lives, ", unit, " a year, illustrative")
+    for (j in 1:2) {
+      out[paste("Extra spending, scenario", j)] <- paste(panel_values$extra[j], paste("Scenario", j))
+    }
+    if (FUND$health_ready) {
+      for (j in 1:2) out[paste("Deaths averted, scenario", j)] <- paste(panel_values$averted[j], paste("Scenario", j))
+    } else {
+      out["Deaths averted"] <- why
+    }
+    if (FUND$value_ready) {
+      for (j in 1:2) out[paste("Value of lives, scenario", j)] <- paste(panel_values$full[j], paste("Scenario", j))
+    } else {
+      out["Value of lives"] <- why
+    }
+    out["Note"] <- paste0(
+      "Against ", b_year, " government health spending per person held constant", held,
+      ". Deaths use a cross-country spending elasticity of mortality (-0.13) applied to projected ",
+      "deaths. Value: full income; each statistical life is valued at 160 times income per person ",
+      "(less from age 75). This is an illustrative association, not a forecast.",
+      if (neg) " Below zero: spending falls, with more deaths." else "",
+      " Method in the notes.", if (!HAS_LCU) paste0(" ", FALLBACK_NOTE) else ""
     )
   }
-
-  # The figure: the three panels, scenario 1 in grey and scenario 2 in blue
-  p <- NULL
-  if (!FLAT) {
-    panel_titles <- c(
-      extra = paste0("Extra government health spending, ", unit, " a year"),
-      averted = "Deaths averted, illustrative",
-      full = paste0("Value of those lives, ", unit, " a year")
-    )
-    panel_bars <- data.frame(
-      panel = factor(rep(panel_titles, each = 2), levels = panel_titles),
-      scen = rep(c("Scenario 1", "Scenario 2"), 3),
-      v = c(last_horizon$extra / divisor, last_horizon$averted, last_horizon$full / divisor),
-      lab = c(amount_text[1:2], deaths_text, amount_text[3:4])
-    )
-    panel_bars <- panel_bars[is.finite(panel_bars$v), ]
-    bottom_room <- if (any(panel_bars$v < 0, na.rm = TRUE)) 0.12 else 0
-    p <- ggplot(panel_bars, aes(scen, v, fill = scen)) +
-      geom_col(width = 0.55) +
-      geom_hline(yintercept = 0, colour = "black") +
-      geom_text(
-        aes(label = lab, vjust = ifelse(v >= 0, -0.4, 1.4)),
-        fontface = "bold", size = 3.6
-      ) +
-      facet_wrap(~panel, scales = "free_y", ncol = 3, labeller = label_wrap_gen(28)) +
-      scale_fill_manual(
-        values = c("Scenario 1" = WB[["grey"]], "Scenario 2" = WB[["teal"]]),
-        guide = "none"
-      ) +
-      scale_y_continuous(
-        labels = scales::label_comma(accuracy = 1),
-        expand = expansion(mult = c(bottom_room, 0.15))
-      ) +
-      labs(
-        title = paste0(
-          "In ", horizon_year, ", against ", base_year, " spending per person held constant"
-        ),
-        x = NULL,
-        y = NULL
-      ) +
-      theme_deck(11)
-  }
-  SLIDE15[[version]] <- list(values = out, plot = p)
+  list(values = out, ordered = if (!flat) ordered else NULL, unit = if (!flat) unit else NULL,
+       divisor = if (!flat) divisor else NULL, panel_values = if (!flat) panel_values else NULL)
 }
+Q11_MAIN <- Q11_VALUES(LCU_MAIN)
+slide_values[[POS[["q11"]]]] <- Q11_MAIN$values
+knitr::kable(tibble::enframe(slide_values[[POS[["q11"]]]], name = "What the slide prints", value = "Value"))
 
-values <- SLIDE15$main$values
-if (FUND$ready && !FLAT && !is.null(FALLBACK_NOTE)) {
-  values["Currency note"] <- FALLBACK_NOTE
+# The figure: the three panels, scenario 1 in grey and scenario 2 in blue
+if (!is.null(Q11_MAIN$ordered)) {
+  o <- Q11_MAIN$ordered
+  panel_titles <- c(
+    paste0("Extra government health spending, ", Q11_MAIN$unit, " a year"),
+    "Deaths averted, illustrative",
+    paste0("Value of those lives, ", Q11_MAIN$unit, " a year")
+  )
+  panel_bars <- tibble(
+    panel = factor(rep(panel_titles, each = 2), levels = panel_titles),
+    scenario = rep(c("Scenario 1", "Scenario 2"), 3),
+    v = c(o$extra / Q11_MAIN$divisor, o$averted, o$full / Q11_MAIN$divisor),
+    label = c(Q11_MAIN$panel_values$extra, Q11_MAIN$panel_values$averted, Q11_MAIN$panel_values$full)
+  ) |>
+    filter(is.finite(v))
+  ggplot(panel_bars, aes(scenario, v, fill = scenario)) +
+    geom_col(width = 0.55) +
+    geom_hline(yintercept = 0, colour = "black") +
+    geom_text(aes(label = label, vjust = ifelse(v >= 0, -0.4, 1.4)), fontface = "bold", size = 3.6) +
+    facet_wrap(~panel, scales = "free_y", ncol = 3, labeller = label_wrap_gen(28)) +
+    scale_fill_manual(values = c("Scenario 1" = WB[["grey"]], "Scenario 2" = WB[["teal"]]), guide = "none") +
+    scale_y_continuous(labels = scales::label_comma(accuracy = 1), expand = expansion(mult = c(0.12, 0.15))) +
+    labs(
+      title = paste0("In ", o$year[1], ", against ", FUND$base$year, " spending per person held constant"),
+      x = NULL, y = NULL
+    ) +
+    theme_deck(11)
 }
-slide_values[[15]] <- values
-knitr::kable(tibble::enframe(slide_values[[15]], name = "What the slide prints", value = "Value"))
-if (!is.null(SLIDE15$main$plot)) print(SLIDE15$main$plot)
 ```
 
 ## Annex. Introduction
@@ -5499,6 +5477,17 @@ if (LCU_MAIN) {
   Q10_ANNEX <- Q10_VALUES(FALSE, tag = DECK$annex[DECK$key == "q10-usd"])
   slide_values[[POS[["q10-usd"]]]] <- Q10_ANNEX$values
   knitr::kable(tibble::enframe(slide_values[[POS[["q10-usd"]]]], name = "What the slide prints", value = "Value"))
+}
+```
+
+## Annex A10. Funding needed in US dollars
+
+```{r slide-q11-annex-usd}
+# the same slide in US$ of the base year; the scenarios, the deaths and their value do not change
+if (LCU_MAIN) {
+  Q11_ANNEX <- Q11_VALUES(FALSE, tag = DECK$annex[DECK$key == "q11-usd"])
+  slide_values[[POS[["q11-usd"]]]] <- Q11_ANNEX$values
+  knitr::kable(tibble::enframe(slide_values[[POS[["q11-usd"]]]], name = "What the slide prints", value = "Value"))
 }
 ```
 
