@@ -283,10 +283,10 @@ to_lcu <- lcu_ser |>
 
 # Money as the deck prints it. No standard function writes amounts the deck's way, so we keep
 # the rule here once. In local currency a million or more is written in words with three
-# significant figures; a smaller amount prints to one decimal under 10, to the unit under
-# 1,000 and to the ten above (to the unit when exact = TRUE). In US$ the deck prints one
-# decimal under US$10, in international (PPP) dollars one decimal under Int$50, and whole
-# dollars above.
+# significant figures without trailing zeros; a smaller amount prints to one decimal under 10, to
+# the unit under 1,000 and to three significant figures above (to the unit when exact = TRUE).
+# In US$ the deck prints one decimal under US$10, in international (PPP) dollars one decimal under
+# Int$50, and whole dollars above.
 fmt_money <- function(amount, currency = "local", exact = FALSE) {
   size <- abs(amount)
   if (!is.finite(amount)) {
@@ -303,13 +303,16 @@ fmt_money <- function(amount, currency = "local", exact = FALSE) {
     word <- case_when(size >= 1e12 ~ "trillion", size >= 1e9 ~ "billion", TRUE ~ "million")
     in_words <- amount / divisor
     digits <- case_when(abs(in_words) >= 100 ~ 0, abs(in_words) >= 10 ~ 1, TRUE ~ 2)
-    text <- paste0(num(in_words, digits), NB, word)
+    # three significant figures without trailing zeros (1.8 trillion, not 1.80)
+    shown <- num(in_words, digits)
+    if (digits > 0) shown <- sub("\\.?0+$", "", shown)
+    text <- paste0(shown, NB, word)
   } else if (exact || (size >= 10 && size < 1000)) {
     text <- num(amount, 0)
   } else if (size < 10) {
     text <- num(amount, 1)
   } else {
-    text <- num(round(amount, -1), 0) # to the ten
+    text <- num(signif(amount, 3), 0) # three significant figures
   }
   paste0(CODE, NB, text)
 }
@@ -1810,13 +1813,13 @@ if (PROJ$ready) {
       return(list(key = "own", text = "Within own past pace"))
     }
     if (is.finite(LAD$median) && pace <= LAD$median / PACE_YEARS + 1e-9) {
-      return(list(key = "typical", text = "Within the typical peer pace"))
+      return(list(key = "typical", text = "Within the group's median pace"))
     }
     if (is.finite(LAD$q3) && pace <= LAD$q3 / PACE_YEARS + 1e-9) {
-      return(list(key = "reach", text = "Reach: top-quarter peer pace"))
+      return(list(key = "reach", text = "Reach: top-quarter pace"))
     }
     if (is.finite(LAD$q3)) {
-      return(list(key = "stretch", text = "Stretch: above most peers"))
+      return(list(key = "stretch", text = "Stretch: above most countries"))
     }
     list(
       key = "none",
@@ -2356,6 +2359,23 @@ sdg_targets <- readRDS("data/sdg_targets.rds")
 # the sentence with its first letter in capitals ("the Philippines" to "The Philippines")
 cap_first <- function(x) paste0(toupper(substr(x, 1, 1)), substring(x, 2))
 
+# The deck's significant-digit rule for a percentage (Version 3 deck, 2 December 2026): 10% or more
+# prints whole, 1% to 10% with one decimal, below 1% with two significant digits, and a value that
+# is not zero never prints as zero. The caller's decimals stay an upper bound. We round only here,
+# from the stored value; no calculation or threshold test reads a printed number. No standard
+# function applies this rule, so we keep it once.
+pct_dec <- function(x, dec = 1) {
+  a <- abs(x)
+  rule <- ifelse(a == 0, 0, ifelse(a >= 9.95, 0, ifelse(a >= 0.995, 1, pmax(1, 1 - floor(log10(a))))))
+  d <- pmin(dec, rule)
+  ifelse(is.finite(a) & a > 0 & round(a, d) == 0, rule, ifelse(is.finite(a), d, dec))
+}
+# a number with the decimals of pct_dec(), and a percentage sign when asked for
+pct_num <- function(x, dec = 1, suffix = "") {
+  mapply(function(v, d) num(v, d, suffix = suffix), x, pct_dec(x, dec), USE.NAMES = FALSE)
+}
+pct_txt <- function(x, dec = 1) pct_num(x, dec, suffix = "%")
+
 # The country's name in running sentences. The deck puts "the" before some names ("the
 # Philippines") and uses a short form for a few long ones; no standard function knows either
 # list, so we keep both here. The chart labels use ALIAS above; the sentences use this.
@@ -2391,11 +2411,10 @@ plain_name <- function(x) trimws(sub("\\s*\\(.*\\)\\s*$", "", x))
 # a country's name on a chart of the fiscal slides
 fx_name <- function(iso) {
   full <- countries$name[match(iso, countries$iso3)]
-  chosen <- ifelse(
-    iso %in% names(FX_ALIAS), FX_ALIAS[iso],
-    ifelse(iso %in% names(SENT_ALIAS), SENT_ALIAS[iso], plain_name(full))
-  )
-  ifelse(nchar(chosen) <= 18, chosen, iso)
+  chosen <- ifelse(iso %in% names(SENT_ALIAS), SENT_ALIAS[iso], plain_name(full))
+  # the short names of the fiscal slides are kept whole; any other name that is too long becomes
+  # the ISO code
+  ifelse(iso %in% names(FX_ALIAS), FX_ALIAS[iso], ifelse(nchar(chosen) <= 18, chosen, iso))
 }
 # a country's name in a running sentence of the fiscal slides, with "the" where English uses it
 fx_sent <- function(iso) {
@@ -5539,7 +5558,7 @@ NEED_LABEL <- c(
   tb_success = "TB cases not treated successfully, %"
 )
 # one decimal for a share of spending, with a % sign
-pct1 <- function(x) num(x, 1, suffix = "%")
+pct1 <- function(x) pct_txt(x)
 
 # the measure of need furthest above its median
 top_need <- if (nrow(NEED) > 0) NEED[which.max(NEED$ratio), ] else NULL
@@ -5828,7 +5847,7 @@ if (AREA) {
     geom_point(size = 2.6) +
     geom_text(
       data = last_points,
-      aes(label = num(v, 1, suffix = "%")),
+      aes(label = pct_txt(v)),
       hjust = -0.3, fontface = "bold", size = 3.4, show.legend = FALSE
     ) +
     scale_colour_manual(values = c(Preventive = WB[["teal"]], Curative = WB[["muted"]])) +
@@ -5837,7 +5856,7 @@ if (AREA) {
     labs(title = "Preventive against curative care", x = NULL, y = "% of spending") +
     theme_deck()
   if (isTRUE(is.finite(PREV$median$value))) {
-    median_label <- paste(ADJ_CAP, "median", num(PREV$median$value, 1, suffix = "%"))
+    median_label <- paste(ADJ_CAP, "median", pct_txt(PREV$median$value))
     p <- p +
       geom_hline(yintercept = PREV$median$value, linetype = "dashed", colour = WB[["muted"]]) +
       annotate(
@@ -5880,8 +5899,8 @@ slide_values[[SLOT[["bs"]]]] <- c(
   "Medium-term horizon" = paste0("through ", last_year, ", the longer-term perspective"),
   "Ladder" = paste0(
     "The health priority ladder protects today's share, then adds +0.5 point in one to two ",
-    "years, +1 point in three and +1.5 points in five, checked against the country's past pace ",
-    "and its peers."
+    "years, +1 point in three and +1.5 points in five, compared with past rates in the country ",
+    "and its income group."
   )
 )
 knitr::kable(tibble::enframe(
@@ -6196,7 +6215,7 @@ F04_VALUES <- function(lcu, tag = NULL) {
   b_year <- PROJ$base$year
   a <- d[1, ]
   z <- d[nrow(d), ]
-  pc <- function(x) num(x, 1, suffix = "%")
+  pc <- function(x) pct_txt(x)
   growth_gdp <- (z$gdp_pc / a$gdp_pc - 1) * 100
   growth_word <- paste0(
     ifelse(growth_gdp >= 0, "grows", "falls"), " ", num(abs(growth_gdp), 0), "%"
@@ -6257,20 +6276,21 @@ F04_VALUES <- function(lcu, tag = NULL) {
     if (div > 1) {
       num_by(x, ifelse(x >= 100, 0, ifelse(x >= 10, 1, 2)))
     } else if (exact) {
-      num(floor(x + 0.5), 0)
+      # GDP per person to three significant figures from 1,000 (the significant-digit rule)
+      num(if (abs(x) >= 1000) signif(x, 3) else floor(x + 0.5), 0)
     } else {
       k$bare(x)
     }
   }
   table_cells <- tibble(
     Year = as.character(d$year),
-    `Health, % of government spending` = num(d$share, 1)
+    `Health, % of government spending` = pct_num(d$share)
   )
   if (F04$split) {
-    table_cells$`Spending, % of revenue` <- num(d$stance, 1)
-    table_cells$`Revenue, % of GDP` <- num(d$rev, 1)
+    table_cells$`Spending, % of revenue` <- pct_num(d$stance)
+    table_cells$`Revenue, % of GDP` <- pct_num(d$rev)
   } else {
-    table_cells$`Government spending, % of GDP` <- num(d$gge_gdp, 1)
+    table_cells$`Government spending, % of GDP` <- pct_num(d$gge_gdp)
   }
   gdp_head <- paste0("GDP per person, ", ax_gdp$label)
   ghe_head <- paste0("Government health spending per person, ", ax_ghe$label)
@@ -6334,10 +6354,10 @@ F05_VALUES <- function(lcu, tag = NULL) {
   name_own <- fx_sent(ISO)
   against <- if (is.finite(LA$own)) {
     paste0(
-      ", against a change of <b>", signed_num(LA$own, 2), "</b> points in ", name_own, " from ",
+      ", against a change of <b>", signed_num(LA$own, 1), "</b> points in ", name_own, " from ",
       LA$y0, " to ", LA$y1,
       if (is.finite(LA$median)) {
-        paste0(" and ", signed_num(LA$median, 2), " at the ", ADJ, " median")
+        paste0(" and ", signed_num(LA$median, 1), " at the ", ADJ, " median")
       } else {
         ""
       }
@@ -6347,17 +6367,17 @@ F05_VALUES <- function(lcu, tag = NULL) {
   }
   out["Lead"] <- strip_tags(first_fit(c(
     paste0(
-      "Health took <b>", num(s0, 1, suffix = "%"), "</b> of government spending in ", b_year,
+      "Health took <b>", pct_txt(s0), "</b> of government spending in ", b_year,
       "; the health priority ladder's +1.5 points by ", reach$year, " add <b>",
       k$pp(k$conv(reach$value, b_year)), "</b> per person", against, "."
     ),
     paste0(
-      "Health took <b>", num(s0, 1, suffix = "%"), "</b> of government spending in ", b_year,
+      "Health took <b>", pct_txt(s0), "</b> of government spending in ", b_year,
       "; +1.5 points by ", reach$year, " add <b>", k$pp(k$conv(reach$value, b_year)),
       "</b> per person",
       if (is.finite(LA$own)) {
         paste0(
-          "; ", name_own, " moved <b>", signed_num(LA$own, 2), "</b> points from ", LA$y0, " to ",
+          "; ", name_own, " moved <b>", signed_num(LA$own, 1), "</b> points from ", LA$y0, " to ",
           LA$y1
         )
       } else {
@@ -6388,7 +6408,7 @@ F05_VALUES <- function(lcu, tag = NULL) {
       paste0("Passive scenario to ", reach$year, ": ", k$pp(k$conv(reach$trend, b_year)))
     }
     out[paste("Card", i)] <- paste(
-      s$label, num(s$share, 1, suffix = "%"), when, value_text, verdict_text
+      s$label, pct_txt(s$share), when, value_text, verdict_text
     )
   }
   # the chart of five-year changes: the comparators, the country and the group median
@@ -6411,7 +6431,7 @@ F05_VALUES <- function(lcu, tag = NULL) {
       "Change in health's share of government spending, ", LA$y0, " to ", LA$y1
     )
     for (i in seq_len(nrow(chart_rows))) {
-      out[paste("Chart row", i)] <- paste(chart_rows$label[i], signed_num(chart_rows$value[i], 2))
+      out[paste("Chart row", i)] <- paste(chart_rows$label[i], signed_num(chart_rows$value[i], 1))
     }
     out["Reach line"] <- "+1.5"
     out["Chart axis"] <- paste0("Change in health's share, ", LA$y0, " to ", LA$y1, ", points")
@@ -6428,7 +6448,7 @@ F05_VALUES <- function(lcu, tag = NULL) {
   }
   out["Side 2"] <- paste0(
     LA$reached, " of ", LA$n_peers, " ", ADJ,
-    " peers raised their share by 1.5 points or more over those five years."
+    " countries raised their share by 1.5 points or more over those five years."
   )
   if (is.finite(per_point)) {
     out["Side 3"] <- paste0(
@@ -6455,7 +6475,7 @@ if (!is.null(F05_MAIN$steps)) {
   cards <- F05_MAIN$steps |>
     transmute(
       Step = label,
-      `Health share` = num(share, 1, suffix = "%"),
+      `Health share` = pct_txt(share),
       Change = ifelse(
         key == "protect", paste0("Keep today's share (", PROJ$base$year, ")"),
         paste0("+", num(step, 1), " points ", sub("within ", "in ", when))
@@ -6475,7 +6495,7 @@ if (!is.null(F05_MAIN$chart)) {
   ggplot(chart_data, aes(value, label, fill = kind)) +
     geom_col(width = 0.6) +
     geom_vline(xintercept = max(LADDER$step), colour = WB[["gold"]], linetype = "dashed") +
-    geom_text(aes(label = signed_num(value, 2)), hjust = -0.1, size = 3.8) +
+    geom_text(aes(label = signed_num(value, 1)), hjust = -0.1, size = 3.8) +
     scale_fill_manual(
       values = c(country = WB[["teal"]], median = WB[["muted"]], peer = WB[["grey"]]),
       guide = "none"
@@ -6773,9 +6793,9 @@ Q10_VALUES <- function(lcu, tag = NULL) {
   }
   compare <- if (is.finite(PROJ$comp$share_median)) {
     paste0(
-      " (", ADJ, " median ", num(PROJ$comp$share_median, 1, suffix = "%"),
+      " (", ADJ, " median ", pct_txt(PROJ$comp$share_median),
       if (is.finite(PROJ$comp$share_q3)) {
-        paste0(", top quarter ", num(PROJ$comp$share_q3, 1, suffix = "%"))
+        paste0(", top quarter ", pct_txt(PROJ$comp$share_q3))
       } else {
         ""
       },
@@ -6788,7 +6808,7 @@ Q10_VALUES <- function(lcu, tag = NULL) {
     "Medium-term strategic outlook (to ", last_row$year, "): in the passive scenario, ",
     growth_part,
     " and ", budget_part, "; the increase attributable to reprioritisation toward health, the ",
-    "ladder's +1.5 points to a share of ", num(last_row$share, 1, suffix = "%"), compare, ", adds ",
+    "ladder's +1.5 points to a share of ", pct_txt(last_row$share), compare, ", adds ",
     money(last_row$prio), " more."
   )
   LA <- PROJ$ladder
@@ -6801,16 +6821,16 @@ Q10_VALUES <- function(lcu, tag = NULL) {
   } else {
     pace_text <- switch(reach_verdict$key,
       own = paste0("within ", fx_sent(ISO), "'s own past pace"),
-      typical = "within the typical peer pace",
-      reach = "a reach, matched by the top quarter of peers",
-      stretch = "a stretch, faster than three quarters of peers",
+      typical = "within the income-group median pace",
+      reach = "a reach, matched by the group's top quarter",
+      stretch = "a stretch, faster than three quarters of the group",
       none = "above the country's own past pace"
     )
     paste0(
-      "Ladder check: from ", LA$y0, " to ", LA$y1, ", health's share moved ", signed_num(LA$own, 2),
+      "Ladder check: from ", LA$y0, " to ", LA$y1, ", health's share moved ", signed_num(LA$own, 1),
       " points in ", fx_sent(ISO),
       if (is.finite(LA$median)) {
-        paste0(" and ", signed_num(LA$median, 2), " at the ", ADJ, " median")
+        paste0(" and ", signed_num(LA$median, 1), " at the ", ADJ, " median")
       } else {
         ""
       },
@@ -7102,12 +7122,12 @@ Q11_VALUES <- function(lcu, tag = NULL) {
   }
   out["Card 1"] <- paste0(
     "Scenario 1. Passive Key lever: none; health's share of government spending stays at ",
-    num(share0, 1, suffix = "%"), " Assumption: ", assumption1
+    pct_txt(share0), " Assumption: ", assumption1
   )
   out["Card 2"] <- paste0(
     "Scenario 2. Passive plus the priority ladder Key lever: health's share of government ",
-    "spending, ", num(share0, 1, suffix = "%"), " in ", b_year, " to ",
-    num(share_end, 1, suffix = "%"),
+    "spending, ", pct_txt(share0), " in ", b_year, " to ",
+    pct_txt(share_end),
     " in ", horizon_year, " Assumption: ", assumption2
   )
   # --- the three panels ---
