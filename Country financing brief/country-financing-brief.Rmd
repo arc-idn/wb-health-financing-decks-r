@@ -4435,11 +4435,11 @@ slide_values[[16]] <- c(SHORT, paste(annex_numbers, annex_labels))
 knitr::kable(tibble::enframe(slide_values[[16]], name = "What the slide prints", value = "Value"))
 ```
 
-## Annex A1. Relative gaps in health outcomes and financial protection
+## 11. What is the main performance gap: health, financial protection, or both?
 
-Health outcome performance and financial protection are jointly assessed using standardised deviations from cross-country expenditure benchmarks (Sections 5 and 6). Higher values indicate more favourable performance on both axes. A score of -0.5 or lower identifies a deficit in the relevant dimension, separating countries into four groups: no deficit, health outcomes deficit only, financial protection deficit only, and deficits in both. Scores are based on PPP expenditure comparisons, but the underlying models and reference years may differ; consequently, the figure indicates the presence of relative deficits rather than providing a directly comparable measure of their magnitude.
+Health outcome performance and financial protection are jointly assessed using standardised deviations from cross-country expenditure benchmarks (slide 12 and annex slide 39). Higher values indicate more favourable performance on both axes. A score of -0.5 or lower identifies a deficit in the relevant dimension, separating countries into four groups: no deficit, health outcomes deficit only, financial protection deficit only, and deficits in both. Scores are based on PPP expenditure comparisons, but the underlying models and reference years may differ; consequently, the figure indicates the presence of relative deficits rather than providing a directly comparable measure of their magnitude.
 
-```{r slide-17-annex-a1-performance-gap}
+```{r slide-11-performance-gap}
 # The main slide uses the PPP scores, unless the country has a protection score only at
 # market exchange rates
 usd_protection_only <- is.finite(GAP_USD$protection$z) && !is.finite(GAP_PPP$protection$z)
@@ -4546,7 +4546,7 @@ out["Countries with both scores"] <- paste0(
   "Each dot is a country with both scores (", counts[["n"]], ")"
 )
 if (A1_PPP) {
-  out["Slides of the two fits"] <- paste0("(slides ", POS[["q01"]], " and ", POS[["q02"]], ")")
+  out["Slides of the two fits"] <- paste0("(slides ", SLOT[["q01"]], " and ", SLOT[["q02"]], ")")
 }
 group_counts <- gap_fit$group_counts
 if (group_counts[["n"]] > 0) {
