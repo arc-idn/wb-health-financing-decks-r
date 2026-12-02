@@ -7,7 +7,7 @@ last chunk of each file checks the numbers printed by the file against the deck.
 | Folder | What the file rebuilds |
 |---|---|
 | `Global decomposition deck/` | What accounted for the change in government health spending per person from 2000 to 2023 in every country with data, and the health budget prescription for 2027 to 2029 (35 slides). |
-| `Country financing brief/` | The 23-slide country health financing profile (Policymaker version) for one country, chosen by its three-letter ISO code. |
+| `Country financing brief/` | The 40-slide country health financing profile (Policymaker version) for one country, chosen by its three-letter ISO code. A country without local-currency data has 30 slides. |
 
 Each folder contains everything the R Markdown file needs: the `.Rmd` file, data in `data/` and the Open Sans font
 in `fonts/`. Every path in the code is relative to the folder. The files download nothing when they run.
@@ -54,6 +54,27 @@ cd wb-health-financing-decks-r
 
 Or click **Code > Download ZIP** on this page and unzip the archive. Keep each folder whole. The `.Rmd` file reads
 `data/` and `fonts/` from its own folder. Folder names contain spaces, so put the names in quotes in a terminal.
+
+## What the country brief contains
+
+The notebook has one section for each slide. The section names the slide's question, says in a short paragraph how the
+slide answers it, and holds the code that computes every number and figure on the slide. The slides, with their
+numbers for a country that has local-currency data:
+
+| Slides | Content |
+|---|---|
+| 1 to 2 | Cover and contents. |
+| 3 to 5 | Bottom line up front; the country against regional and income medians (20 indicators); the distance to the four SDG health targets for 2030. |
+| 6 to 10 | Fiscal size and trend: the decomposition of government health spending, revenue and fiscal stance, what drove the change, the shift from households and donors to government, and who pays if external financing falls. |
+| 11 to 15 | Health spending efficiency: the main performance gap, financial protection, the path to universal health coverage, financing and performance over time, and budgets to services with pooling and purchasing. |
+| 16 to 17 | Health budget execution: the workforce with medicines, and spending by health care function. |
+| 18 to 23 | Fiscal space projection: health budget space, the income elasticity, the passive projection, the health priority ladder, fiscal space and the funding needed. |
+| 24 | Annex divider. |
+| 25 to 34 | US dollar copies of ten slides. These ten slides are left out when the country has no local-currency data, and every later slide then moves up by ten places. |
+| 35 to 40 | Four outcomes against health spending, the health-for-spending diagnostic and the tax revenue threshold. |
+
+The deck table in the contents chunk gives every slide its number, and the other sections read their slide numbers from
+it.
 
 ## Run the global decomposition deck
 

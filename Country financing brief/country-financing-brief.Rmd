@@ -2,7 +2,7 @@
 title: "Country Health Financing Profile | Policy Brief"
 subtitle: "Public expenditure, health system performance, and fiscal space for health"
 author: "Farizal R. Muharram"
-date: "November 2026"
+date: "December 2026"
 params:
   iso: "KEN"
 output:
@@ -14,11 +14,12 @@ output:
     toc_float: true
     df_print: kable
     mathjax: null
+    md_extensions: -tex_math_dollars
 ---
 
 # Scope and purpose
 
-This country health financing profile provides an integrated assessment of public financing, health system performance, and opportunities to expand fiscal space for health. It addresses fourteen policy questions spanning the level and drivers of government health expenditure, progress in health outcomes and financial protection, the allocation of resources to essential services and inputs, pooling and purchasing arrangements, and the potential contribution of economic growth and stronger health prioritisation to future spending. The assessment includes a core set of policy sections, a comparative analysis of performance gaps, and supplementary results expressed in US dollars.
+This country health financing profile provides an integrated assessment of public financing, health system performance, and opportunities to expand fiscal space for health. It builds the forty slides of the country deck: a bottom line up front and two overview slides (the country against regional and income medians, and the distance to the SDG health targets); the level and drivers of government health expenditure, revenue and the shift from households and donors to government; progress in health outcomes and financial protection, the path to universal health coverage and the direction of financing and performance; the allocation of resources to services, the workforce, medicines and spending by function, and pooling and purchasing; and the potential contribution of economic growth and stronger health prioritisation to future spending, through the income elasticity, the passive projection, the health priority ladder, fiscal space and the funding needed. The annex holds the US dollar copies of the slides that show money, four outcomes against health spending, the health-for-spending diagnostic and the tax revenue threshold. A country without local-currency data has thirty slides, because the ten US dollar copies are then left out.
 
 The analysis is country-specific and reproducible. The country is selected through the `iso` parameter in the document header; for example, `rmarkdown::render("country-financing-brief.Rmd", params = list(iso = "ETH"))` produces the Ethiopia profile. Calculated indicators and visualisations are generated from the underlying datasets, with an additional consistency assessment for the fifteen countries for which reference materials are available.
 
@@ -33,7 +34,7 @@ The analysis is country-specific and reproducible. The country is selected throu
 * **Reference period:** Unless stated otherwise, the latest available observation is no later than 2023.
 * **Peer comparisons:** Comparisons use the country’s World Bank income group, including the country itself. Group medians are reported only when at least eight members provide data and reporting countries account for at least 70% of group membership.
 * **Price and currency basis:** Country expenditure amounts are expressed in national currency at constant 2023 prices, using GHED exchange rates and deflators. International comparisons use purchasing power parity (PPP) international dollars. Equivalent monetary results in US dollars are presented in the annex.
-* **Numerical precision:** Displayed values follow a consistent decimal rounding convention. The `num()` function reconciles differences between JavaScript decimal rounding and R’s binary floating-point representation to maintain consistent reported figures.
+* **Numerical precision:** Displayed values follow the deck's significant-digit rule: percentages of 10 or more print whole, from 1 to 10 with one decimal and below 1 with two significant digits; money and GDP per person print to three significant figures; ratios and changes in points print to one decimal. We round only when we print, from the stored value, with `pct_dec()` and `fmt_money()`. The `num()` function reconciles differences between JavaScript decimal rounding and R’s binary floating-point representation to maintain consistent reported figures.
 
 # Analytical setup
 
