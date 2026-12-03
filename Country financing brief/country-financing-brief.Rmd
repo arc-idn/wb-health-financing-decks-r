@@ -21,13 +21,13 @@ output:
 
 This country profile examines how the government finances health, how the health system performs and how much room there is to increase government health spending. We build the deck's forty slides, beginning with the bottom line up front, a comparison with regional and income-group medians and an assessment of progress toward the Sustainable Development Goal (SDG) health targets. We then examine the level and drivers of government health spending, the role of revenue and the shift in financing from households and donors to government. We track health outcomes, financial protection and progress toward universal health coverage, including how financing and performance change over time. We also examine how resources reach services, the health workforce and medicines, how spending is distributed by function, and how pooling and purchasing work. To assess how economic growth and a higher priority for health could affect future spending, we estimate income elasticity and examine the passive projection, the health priority ladder, fiscal space and the funding needed. The annex includes US dollar versions of the slides with monetary amounts, comparisons of four outcomes with health spending, the health-for-spending diagnostic and the tax revenue threshold. Countries without local-currency data have thirty slides because we omit the ten US dollar copies.
 
-The analysis is country-specific and reproducible. The country is selected through the `iso` parameter in the document header; for example, `rmarkdown::render("country-financing-brief.Rmd", params = list(iso = "ETH"))` produces the Ethiopia profile. Calculated indicators and visualisations are generated from the underlying datasets, with an additional consistency assessment for the fifteen countries for which reference materials are available.
+The analysis is country-specific and reproducible. The country is selected through the `iso` parameter in the document header; for example, `rmarkdown::render("country-financing-brief.Rmd", params = list(iso = "ETH"))` produces the Ethiopia profile. Calculated indicators and visualizations are generated from the underlying datasets, with an additional consistency assessment for the fifteen countries for which reference materials are available.
 
 **Sources.** The analysis draws on the WHO Global Health Expenditure Database (2025 update) and health accounts by function; World Bank World Development Indicators, income classifications, and WHO and World Bank UHC monitoring data; WHO national health workforce accounts; the IMF World Economic Outlook (October 2026) and government finance statistics; UN World Population Prospects 2024; and compiled provider payment information. Source datasets are stored locally as RDS files in `data/`, with further documentation in `data/README.md`. The analysis does not require live data downloads.
 
 **Reproducibility.** The document can be rendered from RStudio or from the command line using `Rscript -e 'rmarkdown::render("country-financing-brief.Rmd", params = list(iso = "KEN"))'`. Relative file paths require the project folder to be the working directory.
 
-**Technical requirements.** The workflow uses R 4.1 or later and the rmarkdown, knitr, dplyr, tidyr, tibble, scales, ggplot2, ggrepel, systemfonts, and ragg packages. Figures use Open Sans, provided in `fonts/` under the SIL Open Font Licence.
+**Technical requirements.** The workflow uses R 4.1 or later and the rmarkdown, knitr, dplyr, tidyr, tibble, scales, ggplot2, ggrepel, systemfonts, and ragg packages. Figures use Open Sans, provided in `fonts/` under the SIL Open Font License.
 
 **Analytical conventions.**
 
@@ -72,7 +72,7 @@ options(knitr.kable.NA = "", dplyr.summarise.inform = FALSE)
 # we want every text layer in Open Sans unless a layer says otherwise
 update_geom_defaults("text", list(family = "Open Sans"))
 
-# the World Bank colours of the deck
+# the World Bank colors of the deck
 WB <- c(
   teal = "#0071bc",
   dark = "#002244",
@@ -114,7 +114,7 @@ theme_deck <- function(base_size = 12) {
 
 # Source data
 
-The financing and outcome datasets are organised by country, indicator, and year. Unreported observations remain missing rather than being imputed as zero. For calculations requiring multiple indicators within a given country-year, the financing series is also represented in a wide format.
+The financing and outcome datasets are organized by country, indicator, and year. Unreported observations remain missing rather than being imputed as zero. For calculations requiring multiple indicators within a given country-year, the financing series is also represented in a wide format.
 
 ```{r data}
 # We read every input from data/ by relative path
@@ -357,7 +357,7 @@ Government health expenditure per person can be expressed as the product of GDP 
 Government expenditure can be further decomposed into revenue and a fiscal stance term (expenditure relative to revenue), given the relationship between revenue, spending, and net borrowing. Revenue is estimated as government expenditure plus IMF net lending. This additional decomposition is excluded when the resulting revenue differs from IMF-reported revenue by more than five percentage points of GDP, a discrepancy observed in 8 of 148 countries in 2023.
 
 ```{r identity}
-SHORT_RATIO <- 0.95 # a step more than 5% below its median is a shortfall
+SHORT_RATIO <- 0.95 # a step more than 5% below its median is below it
 FACTORS <- c("gdp_pc_usd", "gge_gdp", "gghed_gge")
 
 # the country's years with all three factors, latest first
@@ -407,9 +407,9 @@ if (ID$ready) {
 }
 ```
 
-## Identifying the principal fiscal constraint
+## Comparing each step of the identity with its median
 
-The contribution of each fiscal component is assessed by replacing its observed value with the same-year income-group median, while holding all other components constant. Revenue, fiscal stance, or aggregate government spending is considered a potential constraint when it falls more than 5% below the corresponding peer median. The component with the largest implied spending gain is classified as the principal fiscal constraint. Health’s budget share is assessed separately because a value below the peer median does not by itself establish that greater prioritisation is fiscally feasible. These comparisons describe accounting gaps, not projected policy effects.
+The contribution of each component is assessed by replacing its observed value with the same-year income-group median, while holding all other components constant. A component is below the median when it falls more than 5% under the median, close to the median within 5% and above the median at 5% or more over it. The deck names no binding constraint, because the rule that would choose one is under review with the World Bank team, so we compute the counterfactual of each step and leave the choice open. These comparisons describe accounting gaps, not projected policy effects.
 
 ```{r constraint}
 Q09 <- list(ready = ID$ready && is.finite(ID$ghe_pc), year = ID$year, peer_ok = ID$peer_ok)
@@ -450,7 +450,7 @@ if (Q09$ready) {
     )
   }
   # Setting one step to its median and holding the others gives the spending that step is
-  # worth; a step more than 5% below its median is a shortfall
+  # worth; a step more than 5% below its median is below it
   steps <- steps |>
     mutate(
       ratio = ifelse(is.finite(value) & is.finite(median) & median != 0, value / median, NA),
@@ -463,11 +463,6 @@ if (Q09$ready) {
   Q09$steps <- steps
 
   if (ID$peer_ok) {
-    # the primary constraint: the fiscal step below its median that is worth the most
-    fiscal_below <- steps |>
-      filter(!step %in% c("base", "priority"), below) |>
-      arrange(desc(gain))
-    Q09$binding <- if (nrow(fiscal_below) > 0) fiscal_below$step[1] else NA_character_
     # health's share against its median, in words
     priority_ratio <- steps$ratio[steps$step == "priority"]
     Q09$prio_rel <- case_when(
@@ -748,7 +743,7 @@ if (nrow(TR$rows) == 0) {
 
 Cross-country benchmarks relate health outcomes to the base-10 logarithm of current health expenditure per person. For premature NCD, under-five, and maternal mortality, the dependent variable is the natural logarithm of the mortality rate. Models use countries with contemporaneous observations and at least 100 eligible observations per outcome. The benchmark year is the latest year no later than 2023 in which at least 150 countries report expenditure, premature NCD mortality, and at least two of the three mortality indicators. Because the premature NCD series ends in 2021, the reference year is generally 2021.
 
-Performance relative to the fitted relationship is standardised by the model’s residual standard deviation, with positive scores indicating better-than-expected outcomes. The composite health score averages the standardised gaps for premature NCD, under-five, and maternal mortality, requiring at least two available indicators. Service coverage is displayed as contextual information but excluded from the composite. When country data are unavailable for the benchmark year, the most recent observation within the preceding five years is evaluated against the corresponding year-specific relationship. Comparison countries are chosen primarily from the same region by similarity in log expenditure, with income-group countries used where needed; for countries with at least one million residents, comparators must also meet that population threshold.
+Performance relative to the fitted relationship is standardized by the model’s residual standard deviation, with positive scores indicating better-than-expected outcomes. The composite health score averages the standardized gaps for premature NCD, under-five, and maternal mortality, requiring at least two available indicators. Service coverage is displayed as contextual information but excluded from the composite. When country data are unavailable for the benchmark year, the most recent observation within the preceding five years is evaluated against the corresponding year-specific relationship. Comparison countries are chosen primarily from the same region by similarity in log expenditure, with income-group countries used where needed; for countries with at least one million residents, comparators must also meet that population threshold.
 
 Separate benchmarks are estimated using expenditure in current PPP international dollars (main assessment) and current US dollars at market exchange rates (Annex A3). The PPP analysis is restricted to countries with corresponding US-dollar observations so that differences reflect the currency basis rather than changes in sample composition.
 
@@ -949,7 +944,7 @@ HEALTH_PPP <- HEALTH$ppp
 
 Financial hardship indicators are derived from household surveys conducted intermittently. Each country contributes its latest survey from 2000 through 2023, paired with government health expenditure per person in the same year. To make observations from different survey years comparable, spending is expressed in constant 2023 PPP international dollars for the main assessment and constant 2023 US dollars for Annex A4. The PPP conversion applies the country’s 2023 ratio of PPP to US-dollar expenditure, equivalent to the national-currency amount divided by its 2023 PPP conversion factor.
 
-The expected financial hardship rate is estimated as a linear function of log expenditure, with predicted values constrained to a minimum of zero. If the revised 2025 hardship indicator is unavailable, the earlier indicator (households spending more than 10% of their budget on health) is used in a separate model. The financial protection score is the standardised difference between the expected and observed hardship rates; positive values indicate less financial hardship than the cross-country benchmark.
+The expected financial hardship rate is estimated as a linear function of log expenditure, with predicted values constrained to a minimum of zero. If the revised 2025 hardship indicator is unavailable, the earlier indicator (households spending more than 10% of their budget on health) is used in a separate model. The financial protection score is the standardized difference between the expected and observed hardship rates; positive values indicate less financial hardship than the cross-country benchmark.
 
 ```{r protection-fit}
 # Government health spending per person in constant 2023 dollars, every country and year:
@@ -1080,7 +1075,7 @@ PROT_PPP <- PROT$ppp
 
 ## Interpreting the combined performance scores
 
-A performance deficit is identified when the standardised score for health outcomes or financial protection is -0.5 or lower. Applying this threshold to both dimensions distinguishes countries with no identified deficit, a health outcomes deficit, a financial protection deficit, or deficits in both dimensions. These classifications reflect relative cross-country performance rather than causal estimates.
+A performance deficit is identified when the standardized score for health outcomes or financial protection is -0.5 or lower. Applying this threshold to both dimensions distinguishes countries with no identified deficit, a health outcomes deficit, a financial protection deficit, or deficits in both dimensions. These classifications reflect relative cross-country performance rather than causal estimates.
 
 ```{r performance-gap}
 GAP <- list()
@@ -1273,7 +1268,7 @@ nurse_last <- tail(filter(own_wf, code == "SH.MED.NUMW.P3"), 1)
 
 ## Medicines, prevention, and population needs
 
-Expenditure on medicines and other medical goods purchased outside consultations or inpatient stays follows WHO health accounts category HC.5.1, covering the ten years to 2023. Peer comparisons use each country’s latest eligible value. The prevention-treatment assessment prioritises, in order, government-financed WHO health accounts (HC.6 preventive care versus HC.1 curative care), IMF government expenditure by function (public health versus hospital and outpatient services), and WHO health accounts for all financing sources. IMF observations are excluded when the reported public health share exceeds 35%, changes by more than 20 percentage points within a year, or leaves more than half of expenditure unclassified in the most recent year, because such patterns may reflect inconsistent classification rather than substantive resource allocation.
+Expenditure on medicines and other medical goods purchased outside consultations or inpatient stays follows WHO health accounts category HC.5.1, covering the ten years to 2023. Peer comparisons use each country’s latest eligible value. The prevention-treatment assessment prioritizes, in order, government-financed WHO health accounts (HC.6 preventive care versus HC.1 curative care), IMF government expenditure by function (public health versus hospital and outpatient services), and WHO health accounts for all financing sources. IMF observations are excluded when the reported public health share exceeds 35%, changes by more than 20 percentage points within a year, or leaves more than half of expenditure unclassified in the most recent year, because such patterns may reflect inconsistent classification rather than substantive resource allocation.
 
 Population needs are assessed using eleven indicators of disease burden and service coverage relative to the corresponding income-group median. Survey indicators use the latest available observation within ten years. For coverage measures, the relevant quantity is the population share not reached; gaps smaller than five percentage points are treated as five points to avoid disproportionate ratios when coverage is nearly universal.
 
@@ -1601,7 +1596,7 @@ if (PAY$present) {
     "hospital_inpatient",        "hospital",      3,     "Hospital inpatient care",
     "hospital_outpatient",       "hospital_out",  3,     "Hospital outpatient care",
     "pharmacy",                  "retail",        5,     "Pharmacies",
-    "public_health",             "public_health", 5,     "Public health programmes",
+    "public_health",             "public_health", 5,     "Public health programs",
     "other",                     "other",         6,     "Other"
   )
   method_names <- rename(pay_methods, method_label = label)
@@ -2004,7 +1999,7 @@ spend_levels <- c(
 
 # Country health financing assessment
 
-The following sections bring together the fiscal context, changes in public spending, associated health and financial protection outcomes, service delivery inputs, and prospective fiscal space. Comparisons are intended to identify policy-relevant gaps and priorities, while recognising that cross-country associations do not establish causal effects.
+The following sections bring together the fiscal context, changes in public spending, associated health and financial protection outcomes, service delivery inputs, and prospective fiscal space. Comparisons are intended to identify policy-relevant gaps and priorities, while recognizing that cross-country associations do not establish causal effects.
 
 ## 1. Country profile
 
@@ -2073,7 +2068,6 @@ We list the slides in deck order and use the table to assign slide numbers and r
 # order of the rows.
 DECK <- tibble(
   key = c(
-    "k01",
     "p01",
     "o05",
     "q09",
@@ -2081,6 +2075,12 @@ DECK <- tibble(
     "a3",
     "p02",
     "f06",
+    "bs",
+    "f03",
+    "f04",
+    "f05",
+    "q10",
+    "q11",
     "a1",
     "q02",
     "p03",
@@ -2088,23 +2088,17 @@ DECK <- tibble(
     "bp01",
     "wm01",
     "q07",
-    "bs",
-    "f03",
-    "f04",
-    "f05",
-    "q10",
-    "q11",
     "divider",
     "q09-usd",
-    "q01-usd",
-    "q02-usd",
-    "q04-usd",
+    "f06-usd",
     "f03-usd",
     "f04-usd",
     "f05-usd",
     "q10-usd",
-    "f06-usd",
     "q11-usd",
+    "q01-usd",
+    "q02-usd",
+    "q04-usd",
     "o01",
     "o02",
     "o03",
@@ -2115,12 +2109,17 @@ DECK <- tibble(
   group = c(
     "front",
     "front",
-    "front",
     "fiscal",
     "fiscal",
     "fiscal",
     "fiscal",
     "fiscal",
+    "projection",
+    "projection",
+    "projection",
+    "projection",
+    "projection",
+    "projection",
     "efficiency",
     "efficiency",
     "efficiency",
@@ -2128,12 +2127,6 @@ DECK <- tibble(
     "efficiency",
     "execution",
     "execution",
-    "projection",
-    "projection",
-    "projection",
-    "projection",
-    "projection",
-    "projection",
     "divider",
     "annex",
     "annex",
@@ -2174,7 +2167,6 @@ DECK <- tibble(
     NA,
     NA,
     NA,
-    NA,
     "A1",
     "A2",
     "A3",
@@ -2193,7 +2185,6 @@ DECK <- tibble(
     "A16"
   ),
   heading = c(
-    "Bottom line up front",
     "How does the country compare with its peers?",
     "How far is the country from the SDG health targets for 2030?",
     "The decomposition of government health spending",
@@ -2201,30 +2192,30 @@ DECK <- tibble(
     "What drove the change in government health spending?",
     "Is health spending shifting from households and donors to government?",
     "Who pays for health care if external financing falls?",
-    "What is the main performance gap: health, financial protection, or both?",
-    "Does the country achieve stronger financial protection for its spending?",
-    "How close is the country to universal health coverage?",
-    "Are financing and performance moving in the right direction?",
-    "Do budgets match coverage, and how is spending pooled?",
-    "Does the country have the health workforce it needs, and who pays for medicines?",
-    "Does funding reach the services and populations with the greatest need?",
     "What is health budget space?",
     "How fast does total health spending grow with income?",
     "How far does the health budget grow if health keeps its share?",
     "How far could health's share of government spending rise?",
-    "What fiscal space can growth and health prioritisation create?",
+    "What fiscal space can growth and health prioritization create?",
     "How much more funding is needed, and what would it buy?",
+    "What is the main performance gap: health, financial hardship, or both?",
+    "Is financial hardship lower than at similar spending?",
+    "How close is the country to universal health coverage?",
+    "Are financing and performance moving in the right direction?",
+    "Do budgets match coverage, and how is spending pooled?",
+    "Does the country have the health workforce it needs, and who pays for medicines?",
+    "How is government health spending split across types of care, and where is need highest?",
     "Annex",
     "The decomposition of government health spending",
-    "Does the country achieve better health for its spending?",
-    "Does the country achieve stronger financial protection for its spending?",
-    "Do health budgets translate into services?",
+    "Who pays for health care if external financing falls?",
     "How fast does total health spending grow with income?",
     "How far does the health budget grow if health keeps its share?",
     "How far could health's share of government spending rise?",
-    "What fiscal space can growth and health prioritisation create?",
-    "Who pays for health care if external financing falls?",
+    "What fiscal space can growth and health prioritization create?",
     "How much more funding is needed, and what would it buy?",
+    "Does the country achieve better health for its spending?",
+    "Is financial hardship lower than at similar spending?",
+    "Do health budgets translate into services?",
     "Maternal mortality and health spending",
     "Tuberculosis and health spending",
     "Stunting and health spending",
@@ -2254,17 +2245,16 @@ DECK <- tibble(
     NA,
     NA,
     NA,
-    NA,
     "Decomposition, US$",
-    "Health for spending, US$",
-    "Financial protection, US$",
-    "Budgets and services, US$",
+    "Health spending by source, US$",
     "Health spending and income, US$",
     "Passive projection, US$",
     "Health priority ladder, US$",
     "Fiscal space, US$",
-    "Health spending by source, US$",
     "Funding needed, US$",
+    "Health for spending, US$",
+    "Financial hardship, US$",
+    "Budgets and services, US$",
     "Maternal mortality and spending",
     "Tuberculosis and spending",
     "Stunting and spending",
@@ -2273,7 +2263,6 @@ DECK <- tibble(
     "Tax revenue threshold"
   ),
   use_label = c(
-    FALSE,
     FALSE,
     FALSE,
     FALSE,
@@ -2502,7 +2491,7 @@ AG <- tibble::tribble(
   "maternal mortality",
   1, "ncd", "out", "Premature NCD deaths, %", -1, 1, NA, FALSE, "rel", 0, "premature NCD mortality",
   1, "uhc", "out", "Service coverage index", 1, 0, NA, FALSE, "rel", 0, "service coverage",
-  1, "dtp", "out", "DTP3 immunisation, %", 1, 0, NA, FALSE, "rel", 0, "immunisation",
+  1, "dtp", "out", "DTP3 immunization, %", 1, 0, NA, FALSE, "rel", 0, "immunization",
   1, "births", "out", "Skilled birth attendance, %", 1, 0, NA, TRUE, "rel", 0,
   "skilled birth attendance",
   2, "hardship", "out", "Financial hardship, %", -1, 1, NA, TRUE, "rel", 0, "financial hardship",
@@ -2751,7 +2740,7 @@ by_region <- if (n_region > 0) {
 gaps_text <- if (length(widest) > 0) {
   paste0("; largest differences in ", paste(widest, collapse = " and "))
 } else if (!is.null(by_income) && ok_income < n_income) {
-  ", none more than 10% less favourable"
+  ", none more than 10% less favorable"
 } else {
   ""
 }
@@ -3065,29 +3054,17 @@ In `r if (Q09$ready) Q09$year else "its latest complete year"`, government healt
 # (slide 25). A country without a 2023 rate has slide 3 in US$ and no annex copy.
 STEP_NAME <- c(
   rev = "Revenue, % of GDP",
-  stance = "Fiscal stance (spending per unit of revenue)",
+  stance = "Fiscal stance (spending, % of revenue)",
   spend = "Government spending, % of GDP",
   priority = "Health, % of government spending"
 )
 STEP_LABEL <- c(
   base = "GDP per person",
   rev = "Revenue, % of GDP",
-  stance = "Spending per unit of revenue",
+  stance = "Spending, % of revenue",
   spend = "Government spending, % of GDP",
   priority = "Health, % of government spending"
 )
-# the wording of the lead for each kind of binding constraint
-CONSTRAINT_OPENING <- c(
-  rev = "Revenue mobilisation",
-  stance = "Fiscal stance",
-  spend = "The size of government spending"
-)
-CONSTRAINT_SUBJECT <- c(
-  rev = "revenue was ",
-  stance = "spending was ",
-  spend = "government spending was "
-)
-CONSTRAINT_UNIT <- c(rev = " of GDP", stance = " times revenue", spend = " of GDP")
 
 SLIDE3 <- list()
 versions <- if (LCU_MAIN) c("main", "annex") else "main"
@@ -3096,8 +3073,8 @@ for (version in versions) {
   currency <- if (lcu) "local" else "US$"
   if (!Q09$ready) {
     message_text <- paste(
-      "Income, government spending and its health share are not all published for one common",
-      "year, so the constraints cannot be identified."
+      "Income, government spending and health's share are not all published for one common",
+      "year, so no median comparison is available."
     )
     SLIDE3[[version]] <- list(values = c("Message" = message_text))
     next
@@ -3110,8 +3087,8 @@ for (version in versions) {
   gdp_median <- if (lcu) steps$median[1] * rate else steps$median[1]
 
   # The printed operands must multiply to the printed result, as on the deck. The steps print at
-  # the significant-digit rule (pct_txt with two decimals as the upper bound) and the fiscal
-  # stance to one decimal. GDP per person enters as printed: three significant figures from a
+  # the significant-digit rule (pct_txt with two decimals as the upper bound), the fiscal stance
+  # as a percentage of revenue like the others. GDP per person enters as printed: three significant figures from a
   # million in words and from 1,000 otherwise (in US$ to the unit).
   word_unit <- case_when(
     !lcu ~ 1,
@@ -3131,11 +3108,8 @@ for (version in versions) {
   }
   product <- gdp_printed
   for (i in 2:nrow(steps)) {
-    if (steps$step[i] == "stance") {
-      product <- product * round(steps$value[i], 1)
-    } else {
-      product <- product * (round(steps$value[i], pct_dec(steps$value[i], 2)) / 100)
-    }
+    shown_value <- if (steps$step[i] == "stance") 100 * steps$value[i] else steps$value[i]
+    product <- product * (round(shown_value, pct_dec(shown_value, 2)) / 100)
   }
   if (lcu) {
     result <- fmt_money(ghe_per_person)
@@ -3146,11 +3120,11 @@ for (version in versions) {
     text_product <- num(product, ifelse(product < 10, 2, 0), prefix = "US$")
   }
 
-  # Each step and its median as printed: GDP per person in money, the fiscal stance as a
-  # number, the other steps in %
-  is_stance <- steps$step == "stance"
-  steps$value_text <- ifelse(is_stance, num(steps$value, 1), pct_txt(steps$value, 2))
-  steps$median_text <- ifelse(is_stance, num(steps$median, 1), pct_txt(steps$median, 2))
+  # Each step and its median as printed: GDP per person in money, the fiscal stance as a % of
+  # revenue (the ratio times 100), the other steps in %
+  scale <- ifelse(steps$step == "stance", 100, 1)
+  steps$value_text <- pct_txt(scale * steps$value, 2)
+  steps$median_text <- pct_txt(scale * steps$median, 2)
   if (lcu) {
     steps$value_text[1] <- fmt_money(gdp)
     steps$median_text[1] <- fmt_money(gdp_median)
@@ -3161,9 +3135,7 @@ for (version in versions) {
 
   # GDP per person against its median: in PPP on the local-currency slide, in US$ otherwise
   if (lcu && isTRUE(is.finite(Q09$gdp_ppp_ratio))) {
-    gdp_versus <- paste0(
-      num(Q09$gdp_ppp_ratio, ifelse(abs(Q09$gdp_ppp_ratio) < 10, 1, 0)), NB, "× the median, PPP"
-    )
+    gdp_versus <- paste0(pct_txt(100 * Q09$gdp_ppp_ratio, 0), " of the median, PPP")
   } else if (lcu) {
     gdp_versus <- "PPP median not available"
   } else if (Q09$peer_ok && is.finite(steps$median[1])) {
@@ -3183,13 +3155,19 @@ for (version in versions) {
     } else {
       "Median not available"
     }
+    # the status line of a fiscal card: below, close to or above the median, with no binding label
+    if (has_median && steps$step[i] != "priority") {
+      out[paste(name, "status")] <- case_when(
+        steps$below[i] ~ "Below the median",
+        steps$ratio[i] >= 1.05 ~ "Above the median",
+        TRUE ~ "Close to the median"
+      )
+    }
   }
 
   # the result against its median, in the same way
   if (lcu && isTRUE(is.finite(Q09$ghe_ppp_ratio))) {
-    ghe_versus <- paste0(
-      num(Q09$ghe_ppp_ratio, ifelse(abs(Q09$ghe_ppp_ratio) < 10, 1, 0)), NB, "× the median, PPP"
-    )
+    ghe_versus <- paste0(pct_txt(100 * Q09$ghe_ppp_ratio, 0), " of the median, PPP")
   } else if (lcu) {
     ghe_versus <- "PPP median not available"
   } else if (Q09$peer_ok && is.finite(Q09$peer_med)) {
@@ -3208,74 +3186,142 @@ for (version in versions) {
   } else {
     out["Year and currency"] <- paste0(identity_year, ", current US$")
   }
-  out["Income-group countries"] <- paste0("countries (", Q09$N, ")")
+  out["Income-group countries"] <- paste0(
+    "Each card compares one step with the median for ", ADJ, " countries (", Q09$N, ")."
+  )
   if (text_product != result && is.finite(product)) {
     out["Rounded product"] <- paste0(
       "The rounded figures multiply to ", text_product, "; the exact product is ", result, "."
     )
   }
 
-  # The lead names the binding step with its figures when the sentence still fits two lines
+  # The lead states the budget steps against the median (World Bank team, 1 and 2 December
+  # 2026: no step is named the binding constraint): revenue (or government spending) and health's
+  # share first, then spending against revenue. We keep the first wording that fits two lines.
   short_ghe <- fmt_money(ghe_per_person, currency)
-  binding <- Q09$binding
+  step_text <- function(step, column) steps[[column]][steps$step == step]
+  step_known <- function(step) {
+    step %in% steps$step && is.finite(steps$value[steps$step == step]) &&
+      is.finite(steps$median[steps$step == step])
+  }
+  fiscal_step <- if (Q09$split) "rev" else "spend"
   if (!Q09$peer_ok) {
     lead <- paste0(
-      "In ", identity_year, ", government health spending was ", short_ghe, " per person; the ",
+      "In ", identity_year, ", government health spending was ", short_ghe, " per person. The ",
       ADJ, " medians do not meet the reporting rule for ", identity_year,
-      ", so no constraint can be named."
+      ", so no median comparison is available."
     )
-  } else if (is.na(binding)) {
+  } else if (!step_known(fiscal_step) || !step_known("priority")) {
     lead <- paste0(
-      "No fiscal step is more than 5% below the ", ADJ, " median in ", identity_year,
-      "; scope for additional health reprioritisation is assessed separately through",
-      " historical and peer benchmarking."
+      "In ", identity_year, ", government health spending was ", short_ghe,
+      " per person. Each card compares a step with the ", ADJ, " median."
     )
   } else {
-    binding_step <- steps[steps$step == binding, ]
-    opening <- paste0(CONSTRAINT_OPENING[[binding]], " is the main fiscal constraint")
-    figures <- paste0(
-      CONSTRAINT_SUBJECT[[binding]], "<b>", binding_step$value_text, "</b>",
-      CONSTRAINT_UNIT[[binding]], " in ", identity_year, " against ", AN_ADJ, " ", ADJ,
-      " median of <b>", binding_step$median_text, "</b>"
-    )
-    long <- paste0(
-      opening, ": ", figures, ". Scope for additional health reprioritisation is assessed",
-      " separately through historical and peer benchmarking."
-    )
-    shorter <- paste0(opening, ": ", figures, ". Health reprioritisation is assessed separately.")
-    shortest <- paste0(
-      opening, "; scope for additional health reprioritisation is assessed separately through",
-      " historical and peer benchmarking."
-    )
-    # we take the longest wording that fits two lines
-    if (lead_width(long) <= LEAD_LIMIT) {
-      lead <- long
-    } else if (lead_width(shorter) <= LEAD_LIMIT) {
-      lead <- shorter
-    } else {
-      lead <- shortest
+    bold <- function(step, column) paste0("<b>", step_text(step, column), "</b>")
+    fiscal_part <- function(before) {
+      if (Q09$split) {
+        paste0(
+          "revenue was ", bold("rev", "value_text"), " of GDP (", before,
+          bold("rev", "median_text"), ")"
+        )
+      } else {
+        paste0(
+          "government spending was ", bold("spend", "value_text"), " of GDP (", before,
+          bold("spend", "median_text"), ")"
+        )
+      }
     }
+    health_part <- function(before) {
+      paste0(
+        "health took ", bold("priority", "value_text"), " of government spending (", before,
+        bold("priority", "median_text"), ")"
+      )
+    }
+    stance_part <- if (step_known("stance")) {
+      paste0(
+        "spending was ", bold("stance", "value_text"), " of revenue (median ",
+        bold("stance", "median_text"), ")"
+      )
+    } else {
+      NULL
+    }
+    adj_median <- paste0(ADJ, " median ")
+    start <- paste0("In ", identity_year, ", ")
+    wordings <- c(
+      if (Q09$split && !is.null(stance_part)) {
+        c(
+          paste0(start, fiscal_part(adj_median), " and ", health_part("median "), "; ", stance_part, "."),
+          paste0(start, fiscal_part("median "), " and ", health_part("median "), "; ", stance_part, ".")
+        )
+      },
+      paste0(start, fiscal_part(adj_median), " and ", health_part("median "), "."),
+      paste0(start, fiscal_part("median "), " and ", health_part("median "), ".")
+    )
+    lead <- Find(lead_fits_two, wordings) %||% wordings[length(wordings)]
     lead <- gsub("<[^>]+>", "", lead) # the bold marks only served the width estimate
   }
   out["Lead"] <- lead
 
-  if (Q09$peer_ok && !is.na(binding)) {
-    cf <- steps$cf[steps$step == binding]
-    cf_text <- if (lcu) fmt_money(cf * rate) else fmt_money(cf, "US$")
-    out["Binding step at its median"] <- paste0(
-      "would rise to ", cf_text, " per person from ", short_ghe
+  # The text beside the MOF-MOH box: what each budget step would mean per person at the median,
+  # the other steps held, for revenue (or government spending) and health's share alike; then
+  # the fiscal stance, stated as a deficit and not as a lever
+  if (Q09$peer_ok) {
+    money_text <- function(cf) if (lcu) fmt_money(cf * rate) else fmt_money(cf, "US$")
+    at_median <- c(
+      rev = "the median revenue", spend = "the median size of government spending",
+      priority = "the median health share"
     )
-  } else if (Q09$peer_ok) {
-    which_steps <- if (Q09$split) "Revenue and the fiscal stance are" else "Government spending is"
-    out["No fiscal constraint"] <- paste0(
-      which_steps, " within 5% of or above the ", ADJ, " median"
+    raised <- steps[steps$step %in% c(fiscal_step, "priority"), ]
+    raised <- raised[is.finite(raised$cf) & is.finite(raised$median) & raised$cf > Q09$ghe, ]
+    raise_text <- paste0(
+      "to ", vapply(raised$cf, money_text, ""), " at ", at_median[raised$step], " (",
+      raised$median_text, ")", collapse = " and "
     )
+    out["Revenue and health's share"] <- if (nrow(raised) > 0) {
+      paste0(
+        "With the other steps unchanged, government health spending per person would rise from ",
+        short_ghe, " ", raise_text, "."
+      )
+    } else {
+      paste0(
+        if (Q09$split) "Revenue" else "Government spending", " and health's share are at or above",
+        " the ", ADJ, " median."
+      )
+    }
+    stance <- steps[steps$step == "stance", ]
+    if (Q09$split && nrow(stance) == 1 && is.finite(stance$value)) {
+      if (stance$value > 1 && is.finite(stance$cf) && is.finite(stance$median) &&
+        stance$cf < Q09$ghe) {
+        out["Fiscal stance"] <- paste0(
+          "Spending at ", stance$value_text, " of revenue is a deficit financed by borrowing, not ",
+          "a lever. At the median (", stance$median_text, "), government health spending would ",
+          "fall to ", money_text(stance$cf), " per person."
+        )
+      } else if (stance$value > 1) {
+        out["Fiscal stance"] <- paste0(
+          "Spending at ", stance$value_text, " of revenue is a deficit financed by borrowing; the ",
+          "slide does not treat a larger deficit as a lever."
+        )
+      } else {
+        out["Fiscal stance"] <- paste0(
+          "Revenue covers spending (", stance$value_text, " of revenue). The slide does not ",
+          "treat a deficit as a lever."
+        )
+      }
+    }
   }
-  priority_step <- steps[steps$step == "priority", ]
-  if (Q09$peer_ok && is.finite(priority_step$value) && is.finite(priority_step$median)) {
-    out["Health share against the median"] <- paste0(
-      "Health's share (", priority_step$value_text, ") is ", Q09$prio_rel, " the ", ADJ,
-      " median (", priority_step$median_text, ")"
+  # the dialogue box names topics for the two ministries and no binding constraint
+  out["MOF-MOH dialogue"] <- if (!Q09$peer_ok) {
+    paste(
+      "Once country figures are available, discuss revenue, borrowing room, and health's share",
+      "of government spending jointly."
+    )
+  } else {
+    paste0(
+      if (Q09$split) "Revenue and borrowing room are" else "The size of the government budget is",
+      " chiefly the Ministry of Finance's responsibility. Health's share of government spending",
+      " is agreed by both ministries. Protect priority health spending and agree on a",
+      " transparent, costed health share of any additional budget."
     )
   }
 
@@ -3286,7 +3332,7 @@ for (version in versions) {
     bars <- data.frame(
       step = STEP_LABEL[steps$step],
       ratio = steps$ratio,
-      kind = ifelse(steps$step %in% binding, "Binding constraint", "Step")
+      kind = "Step"
     )
     if (lcu) {
       bars$ratio[1] <- Q09$gdp_ppp_ratio
@@ -3303,11 +3349,7 @@ for (version in versions) {
       geom_vline(xintercept = 1, colour = WB[["ink"]], linetype = "dashed") +
       geom_vline(xintercept = 0.95, colour = WB[["rust"]], linetype = "dotted") +
       geom_text(aes(label = num(ratio, 2)), hjust = -0.15, size = 3.6, colour = WB[["ink"]]) +
-      scale_fill_manual(values = c(
-        "Binding constraint" = WB[["rust"]],
-        Step = WB[["teal"]],
-        Result = WB[["dark"]]
-      )) +
+      scale_fill_manual(values = c(Step = WB[["teal"]], Result = WB[["dark"]])) +
       scale_x_continuous(expand = expansion(mult = c(0, 0.12))) +
       labs(
         title = paste0("Each step against the ", ADJ, " median, ", identity_year),
@@ -3511,7 +3553,7 @@ if (!f01_ready) {
   out["Left heading"] <- paste0("Revenue and spending against revenue, ", f01_year)
   out["Left axis"] <- paste0("Revenue, % of GDP, ", f01_year)
   out["Left note"] <- paste0(
-    "Each dot is a country. Dashed lines: ", ADJ, " medians",
+    "Each dot is ", AN_ADJ, " ", ADJ, " country. Dashed lines mark ", ADJ, " medians",
     if (is.finite(f01_med$x)) {
       paste0(
         " (", f01_med$n, " of ", f01_med$N,
@@ -3520,7 +3562,7 @@ if (!f01_ready) {
     } else {
       ""
     },
-    ". Revenue = government spending (WHO) plus net lending (IMF).",
+    ". Revenue is government spending (WHO) plus net lending (IMF).",
     if (nrow(f01_own) == 0) {
       paste0(" Revenue cannot be split from spending for ", fx_sent(ISO), ".")
     } else {
@@ -3549,19 +3591,29 @@ show_values(SLOT[["f01"]])
 if (f01_ready && nrow(f01_points) > 0) {
   named_points <- filter(f01_points, iso3 %in% f01_named)
   keep <- bind_rows(f01_own, named_points)
-  # the axes reach the 96th percentile of revenue and the 3rd to 97th percentiles of the
-  # stance, as the deck draws them, and always the country, the named peers and the medians
-  x_sorted <- sort(f01_points$x)
-  y_sorted <- sort(f01_points$y)
+  # The plot is zoomed on the income group (World Bank team, 2 December 2026): the dots are the
+  # group's members and the country, and the axes span the 8th to 92nd percentile of the dots
+  # plus the country, the named peers and the medians. The revenue axis no longer starts at 0.
+  dots <- filter(f01_points, member | iso3 == ISO)
+  if (nrow(dots) < 8) dots <- f01_points
+  x_sorted <- sort(dots$x)
+  y_sorted <- sort(dots$y)
   at_share <- function(sorted, share) sorted[floor((length(sorted) - 1) * share + 0.5) + 1]
-  x_top <- max(at_share(x_sorted, 0.96), keep$x, f01_med$x, 0, na.rm = TRUE) * 1.04
-  y_low <- min(at_share(y_sorted, 0.03), keep$y, f01_med$y, na.rm = TRUE) - 4
-  y_high <- max(at_share(y_sorted, 0.97), keep$y, f01_med$y, 0, na.rm = TRUE) + 4
+  x_low <- min(at_share(x_sorted, 0.08), keep$x, f01_med$x, na.rm = TRUE)
+  x_high <- max(at_share(x_sorted, 0.92), keep$x, f01_med$x, 0, na.rm = TRUE)
+  x_pad <- max(1, (x_high - x_low) * 0.05)
+  y_low <- min(at_share(y_sorted, 0.08), keep$y, f01_med$y, na.rm = TRUE) - 4
+  y_high <- max(at_share(y_sorted, 0.92), keep$y, f01_med$y, 0, na.rm = TRUE) + 4
+  x_limits <- c(max(0, x_low - x_pad), x_high + x_pad)
+  # the members left outside the axes, counted for the deck's speaker note
+  outside <- sum(
+    dots$x < x_limits[1] | dots$x > x_limits[2] | dots$y < y_low | dots$y > y_high
+  )
   labelled <- bind_rows(
     mutate(f01_own, label = fx_name(ISO), face = "bold"),
     mutate(named_points, label = fx_name(iso3), face = "plain")
   )
-  p <- ggplot(filter(f01_points, !iso3 %in% c(ISO, f01_named)), aes(x, y)) +
+  p <- ggplot(filter(dots, !iso3 %in% c(ISO, f01_named)), aes(x, y)) +
     geom_point(colour = WB[["faint"]], size = 1.8) +
     geom_point(data = named_points, colour = WB[["mid"]], size = 3) +
     geom_point(data = f01_own, colour = WB[["teal"]], size = 4.5) +
@@ -3569,10 +3621,10 @@ if (f01_ready && nrow(f01_points) > 0) {
       data = labelled, aes(label = label, fontface = face), family = "Open Sans", size = 3.3,
       colour = WB[["dark"]], box.padding = 0.6, min.segment.length = 0, max.overlaps = Inf, seed = 1
     ) +
-    coord_cartesian(xlim = c(0, x_top), ylim = c(y_low, y_high)) +
+    coord_cartesian(xlim = x_limits, ylim = c(y_low, y_high)) +
     labs(
       title = paste0("Revenue and spending against revenue, ", f01_year),
-      subtitle = paste0("Dashed lines: ", ADJ, " medians"),
+      subtitle = paste0("Dashed lines mark ", ADJ, " medians"),
       x = paste0("Revenue, % of GDP, ", f01_year), y = "Spending, % of revenue"
     ) +
     theme_deck()
@@ -3583,6 +3635,14 @@ if (f01_ready && nrow(f01_points) > 0) {
     p <- p + geom_hline(yintercept = f01_med$y, linetype = "dashed", colour = WB[["muted"]])
   }
   print(p)
+  # the deck's speaker note on the zoom
+  if (outside > 0) {
+    cat(
+      "The plot focuses on the ", ADJ, " group. ", outside, " ",
+      if (outside == 1) "member lies outside the axes and is" else "members lie outside the axes and are",
+      " not shown.\n", sep = ""
+    )
+  }
 }
 if (nrow(f01_rows) > 0) {
   f01_rows$label <- factor(f01_rows$label, levels = rev(f01_rows$label))
@@ -3682,18 +3742,52 @@ if (is.null(country_change)) {
     first_text <- num(first, 1, suffix = "%", plus = TRUE)
     second_text <- num(second, 1, suffix = "%", plus = TRUE)
     out["The two periods"] <- paste0(trend, ", from ", first_text, " to ", second_text, " a year")
-    out["First period, column"] <- first_text
-    out["Second period, column"] <- second_text
-    out["First period"] <- paste0(window_start, "-", halves$mid)
-    out["Second period"] <- paste0(halves$mid, "-", window_end)
-    out["Change between the periods"] <- num(second - first, 1, plus = TRUE)
+    # the trend chart writes each period's average change over its half
+    out["First period rate"] <- paste0(first_text, " a year")
+    out["Second period rate"] <- paste0(second_text, " a year")
   }
+  # the heading of the trend chart: government health spending per person year by year, in the
+  # slide's money (World Bank team, 1 December 2026)
+  out["Trend heading"] <- paste0(
+    "Government health spending per person, ",
+    if (LCU_MAIN) paste0(CODE, ", 2023 prices") else "constant 2023 US$"
+  )
   if (!is.null(FALLBACK_NOTE)) {
     out["Currency note"] <- FALLBACK_NOTE
   }
 }
 slide_values[[SLOT[["a3"]]]] <- out
 show_values(SLOT[["a3"]])
+
+# The figure opens with government health spending per person year by year over the window, with
+# the middle year marked and each half's average change written over it. The levels are the
+# decomposition's own product (GDP per person times the two shares, constant 2023 US$), in
+# local currency when the slide uses it.
+if (!is.null(country_change)) {
+  trend_rows <- own_parts |>
+    filter(year >= window_start, year <= window_end) |>
+    mutate(level = if (LCU_MAIN) ghe * to_lcu$factor[match(BASE, to_lcu$year)] else ghe)
+  if (nrow(trend_rows) >= 2) {
+    trend_plot <- ggplot(trend_rows, aes(year, level)) +
+      geom_line(colour = WB[["teal"]], linewidth = 1) +
+      geom_point(colour = WB[["dark"]], shape = 15, size = 2.2) +
+      scale_x_continuous(breaks = c(window_start, halves$mid, window_end)) +
+      scale_y_continuous(labels = scales::label_comma(), limits = c(0, NA)) +
+      labs(title = out[["Trend heading"]], x = NULL, y = NULL) +
+      theme_deck()
+    if (!is.null(halves)) {
+      middle_x <- c((window_start + halves$mid) / 2, (halves$mid + window_end) / 2)
+      trend_plot <- trend_plot +
+        geom_vline(xintercept = halves$mid, linetype = "dashed", colour = WB[["muted"]]) +
+        annotate(
+          "text", x = middle_x, y = max(trend_rows$level) * 1.06, fontface = "bold",
+          family = "Open Sans", size = 3.5, colour = WB[["dark"]],
+          label = c(out[["First period rate"]], out[["Second period rate"]])
+        )
+    }
+    print(trend_plot)
+  }
+}
 
 # The figure: each part's average change against the income-group median of that part
 if (!is.null(country_change)) {
@@ -3778,10 +3872,16 @@ p02_own <- filter(p02_shares, iso3 == ISO) |> arrange(year)
 p02_start <- if (nrow(p02_own) > 0) p02_own[1, ] else NULL
 p02_end <- if (nrow(p02_own) > 0) p02_own[nrow(p02_own), ] else NULL
 p02_group <- Find(function(g) g$key == INC, p02_groups)
+p02_group_start <- NULL
 p02_group_end <- NULL
 if (!is.null(p02_group) && nrow(p02_group$series) > 0) {
+  p02_group_start <- p02_group$series[1, ]
   p02_group_end <- p02_group$series[nrow(p02_group$series), ]
 }
+# Two panels since 3 December 2026 (World Bank team): the country's own path and its income
+# group; all four groups only when the country has no income group
+p02_two <- !is.null(p02_group)
+p02_panel_groups <- if (p02_two) list(p02_group) else p02_groups
 
 p02_pc <- function(x) num(x, 0, suffix = "%")
 p02_verb <- function(a, b) if (b - a >= 2) "rose" else if (a - b >= 2) "fell" else "moved"
@@ -3866,40 +3966,44 @@ if (!is.null(p02_end)) {
     }
   ))
 }
-lowest <- p02_groups[[1]]$series
-highest <- p02_groups[[4]]$series
-same_last_year <- nrow(lowest) > 0 && nrow(highest) > 0 &&
-  lowest$year[nrow(lowest)] == highest$year[nrow(highest)]
-if (same_last_year) {
-  lo <- lowest[nrow(lowest), ]
-  hi <- highest[nrow(highest), ]
+# the average of the country's group over its own span: government and out-of-pocket shares
+if (p02_two && !is.null(p02_group_start) && !is.null(p02_group_end) &&
+  p02_group_start$year < p02_group_end$year) {
   p02_says <- c(p02_says, paste0(
-    "In ", lo$year, ", average government shares range from ", p02_pc(lo$gov), " in low-income to ",
-    p02_pc(hi$gov), " in high-income countries; out-of-pocket shares range from ", p02_pc(lo$oop),
-    " to ",
-    p02_pc(hi$oop), "."
+    "In ", ADJ, " countries, the average government share ",
+    p02_verb(p02_group_start$gov, p02_group_end$gov), " from ", p02_pc(p02_group_start$gov),
+    " in ", p02_group_start$year, " to ", p02_pc(p02_group_end$gov), " in ", p02_group_end$year,
+    ", and the out-of-pocket share ", p02_verb(p02_group_start$oop, p02_group_end$oop), " from ",
+    p02_pc(p02_group_start$oop), " to ", p02_pc(p02_group_end$oop), "."
   ))
 }
 
 # the labels inside the bands: the latest year of every panel, and the first year of the
-# country's own path when it lies at least eight years before; a band is labelled from 9%
+# country's own path (and of its group's panel) when it lies at least eight years before; a band
+# is labeled from 9%
 p02_band_labels <- function(row) {
   shown <- c("gov", "oop", "ext")
   vapply(shown[unlist(row[shown]) >= 9], function(k) p02_pc(row[[k]]), "")
 }
 out <- c(Lead = p02_lead)
 out["Axis title"] <- "% of current health spending"
-for (g in p02_groups) {
+for (g in p02_panel_groups) {
   out[paste(g$label, "name")] <- g$label
   out[paste(g$label, "kind")] <- if (g$key == INC) {
-    paste0(poss(pu_short(ISO, 16)), " group")
+    paste0(
+      if (pu_short(ISO, 16) == ISO) "the country's group" else paste(poss(pu_short(ISO, 16)), "group"),
+      if (p02_two) paste0(", average of ", g$N, " countries") else ""
+    )
   } else {
     paste(g$N, "countries")
   }
   if (nrow(g$series) > 0) {
-    out[paste(
-      g$label, "labels"
-    )] <- paste(p02_band_labels(g$series[nrow(g$series), ]), collapse = " ")
+    last_row <- g$series[nrow(g$series), ]
+    out[paste(g$label, "labels")] <- paste(p02_band_labels(last_row), collapse = " ")
+    # with two panels the group's first year is labeled too, as the own path's is
+    if (p02_two && last_row$year - g$series$year[1] >= 8) {
+      out[paste(g$label, "first year")] <- paste(p02_band_labels(g$series[1, ]), collapse = " ")
+    }
   } else {
     out[paste(g$label, "labels")] <- "Not available"
   }
@@ -3914,10 +4018,16 @@ if (!is.null(p02_end)) {
 }
 out["Legend"] <- paste(P02_SOURCES, collapse = " ")
 out["Footnote"] <- paste0(
-  "Current health spending by source, ", P02_FIRST, " to ", MAX_YEAR,
-  ". Income groups: simple average across members (",
-  paste(vapply(p02_groups, function(g) g$N, 0), collapse = ", "),
-  " countries), using one classification for every year. Other private: voluntary insurance,",
+  "Current health spending by source, ", P02_FIRST, " to ", MAX_YEAR, ". ",
+  if (p02_two) {
+    paste0(cap_first(ADJ), ": simple average across ", p02_group$N, " members")
+  } else {
+    paste0(
+      "Income groups: simple average across members (",
+      paste(vapply(p02_groups, function(g) g$N, 0), collapse = ", "), " countries)"
+    )
+  },
+  ", using one classification for every year. Other private: voluntary insurance,",
   " enterprises and other domestic private sources."
 )
 for (i in seq_along(p02_says)) out[paste("Sentence", i)] <- p02_says[i]
@@ -3926,17 +4036,20 @@ show_values(SLOT[["p02"]])
 
 # The figure: the four shares as stacked areas, one panel per income group and one for the
 # country's own path; the first group counted gives the bottom band
+p02_own_panel <- paste(pu_short(ISO, 18), "(own path)")
 p02_plot_data <- bind_rows(
-  lapply(p02_groups, function(g) mutate(g$series, panel = g$label)),
-  mutate(p02_own, panel = paste(pu_short(ISO, 18), "(own path)"))
+  mutate(p02_own, panel = p02_own_panel),
+  lapply(p02_panel_groups, function(g) mutate(g$series, panel = g$label))
 ) |>
   pivot_longer(all_of(c("gov", "oop", "ext", "oth")), names_to = "source", values_to = "share") |>
   mutate(
     panel = factor(
       panel,
-      levels = c(
-        vapply(p02_groups, function(g) g$label, ""), paste(pu_short(ISO, 18), "(own path)")
-      )
+      levels = if (p02_two) {
+        c(p02_own_panel, p02_group$label)
+      } else {
+        c(vapply(p02_groups, function(g) g$label, ""), p02_own_panel)
+      }
     ),
     source = factor(source, levels = c("oth", "ext", "oop", "gov"))
   )
@@ -3951,7 +4064,7 @@ ggplot(p02_plot_data, aes(year, share, fill = source)) +
   coord_cartesian(ylim = c(0, 100)) +
   labs(
     title = paste0("Current health spending by source, ", P02_FIRST, " to ", MAX_YEAR),
-    subtitle = "Average of each income group's members, and the country's own path",
+    subtitle = "The country's own path and the average of its income group's members",
     x = NULL, y = "% of current health spending"
   ) +
   theme_deck()
@@ -4119,7 +4232,7 @@ for (version in versions) {
     "Current health spending by source, % of the total, ", a$year, " to ", F06_END
   )
   out["Legend"] <- paste(F06_SERIES, collapse = " ")
-  # the labels of the stacked columns: a band is labelled when it is at least 7.5% tall (the
+  # the labels of the stacked columns: a band is labeled when it is at least 7.5% tall (the
   # deck's 26 px of a 346 px plot, and at least 6%), in the order government, external, out of
   # pocket, other private
   bands <- unlist(lapply(seq_len(nrow(f06$rows)), function(i) {
@@ -4189,7 +4302,7 @@ if (f06$ready) {
 
 ## 11. What is the main performance gap: health, financial protection, or both?
 
-We assess health outcomes and financial protection together using standardised deviations from cross-country spending benchmarks (slide 12 and annex slide 39). Higher scores indicate better performance on each axis. We classify a score of -0.5 or lower as a gap in the corresponding dimension. The four groups distinguish countries with no gap, with a health gap only, with a protection gap only, and with gaps in both. We use PPP expenditure in both comparisons. Because the models and reference years may differ, we use the figure to identify relative gaps. We interpret the size of each gap only against its own benchmark.
+We assess health outcomes and financial protection together using standardized deviations from cross-country spending benchmarks (slide 12 and annex slide 39). Higher scores indicate better performance on each axis. We classify a score of -0.5 or lower as a gap in the corresponding dimension. The four groups distinguish countries with no gap, with a health gap only, with a protection gap only, and with gaps in both. We use PPP expenditure in both comparisons. Because the models and reference years may differ, we use the figure to identify relative gaps. We interpret the size of each gap only against its own benchmark.
 
 ```{r slide-11-performance-gap}
 # The main slide uses the PPP scores, unless the country has a protection score only at
@@ -4211,12 +4324,12 @@ z_txt <- function(z) {
 }
 health_text <- NULL
 if (is.finite(health_z)) {
-  health_text <- paste0("health ", z_txt(health_z), " (", gap_fit$health$year, ")")
+  health_text <- paste0("health score ", z_txt(health_z), " (", gap_fit$health$year, ")")
 }
 protection_text <- NULL
 if (is.finite(protection_z)) {
   protection_text <- paste0(
-    "protection ", z_txt(protection_z), " (survey ", gap_fit$protection$year, ")"
+    "hardship score ", z_txt(protection_z), " (survey ", gap_fit$protection$year, ")"
   )
 }
 
@@ -4245,21 +4358,19 @@ if (gap_fit$gap == "both") {
   )
 } else if (gap_fit$gap == "health" && !is.null(protection_text)) {
   out["Lead"] <- paste0(
-    "Health has the gap: ", health_text, " is below -0.5, while ", protection_text,
-    " is not."
+    "Health has the gap: ", health_text, " is at or below -0.5, while ", protection_text,
+    " is above it."
   )
 } else if (gap_fit$gap == "health") {
-  out["Lead"] <- paste0(
-    "The gap is in health (", health_text, "); financial protection has no score."
-  )
+  out["Lead"] <- paste0("Health has a gap (", health_text, "). No hardship score is available.")
 } else if (gap_fit$gap == "protection" && !is.null(health_text)) {
   out["Lead"] <- paste0(
-    "Financial protection has the gap: ", protection_text, " is below -0.5, while ",
-    health_text, " is not."
+    "Financial hardship has the gap: ", protection_text, " is at or below -0.5, while ",
+    health_text, " is above it."
   )
 } else if (gap_fit$gap == "protection") {
   out["Lead"] <- paste0(
-    "The gap is in financial protection (", protection_text, "); health has no score."
+    "Financial hardship has a gap (", protection_text, "). No health score is available."
   )
 } else if (gap_fit$gap == "neither") {
   out["Lead"] <- paste0(
@@ -4274,30 +4385,29 @@ if (gap_fit$gap == "both") {
     TRUE ~ "close to typical"
   )
   out["Lead"] <- paste0(
-    "Health is ", health_words, " (", health_text, "), but financial protection has no",
-    " score: ", no_protection, "."
+    "Health is ", health_words, " (", health_text, "). No hardship score: ", no_protection, "."
   )
 } else if (!is.null(protection_text)) {
+  # less hardship than typical is the stronger side of the score (a z of 0.5 or more)
   protection_words <- case_when(
-    protection_z >= 0.5 ~ "stronger than typical",
-    protection_z <= -0.5 ~ "weaker than typical",
+    protection_z >= 0.5 ~ "lower than typical",
+    protection_z <= -0.5 ~ "higher than typical",
     TRUE ~ "close to typical"
   )
   out["Lead"] <- paste0(
-    "Financial protection is ", protection_words, " (", protection_text,
-    "), but health has no score: ", no_health, "."
+    "Financial hardship is ", protection_words, " (", protection_text, "). No health score: ",
+    no_health, "."
   )
 } else {
   out["Lead"] <- paste0(
-    "Neither score can be computed: for health, ", no_health, "; for protection, ",
-    no_protection, "."
+    "No scores available. Health: ", no_health, ". Financial hardship: ", no_protection, "."
   )
 }
 counts <- gap_fit$counts
 if (counts[["n"]] > 0) {
   out["Count: health gap only"] <- paste("Health gap only:", counts[["health"]])
   out["Count: gap in both"] <- paste("Gap in both:", counts[["both"]])
-  out["Count: protection gap only"] <- paste("Protection gap only:", counts[["protection"]])
+  out["Count: hardship gap only"] <- paste("Hardship gap only:", counts[["protection"]])
   out["Count: no gap"] <- paste("No gap:", counts[["neither"]])
 }
 out["Countries with both scores"] <- paste0(
@@ -4311,7 +4421,7 @@ if (group_counts[["n"]] > 0) {
   out["Income group"] <- paste0(
     "Of ", group_counts[["n"]], " ", ADJ, " countries with both scores, ",
     group_counts[["neither"]], " have no gap, ", group_counts[["health"]], " a health gap, ",
-    group_counts[["protection"]], " a protection gap and ", group_counts[["both"]], " both."
+    group_counts[["protection"]], " a hardship gap and ", group_counts[["both"]], " both."
   )
 }
 slide_values[[SLOT[["a1"]]]] <- out
@@ -4327,7 +4437,7 @@ if (nrow(gap_fit$points) > 0) {
     paste("Health gap only:", counts[["health"]]),
     paste("No gap:", counts[["neither"]]),
     paste("Gap in both:", counts[["both"]]),
-    paste("Protection gap only:", counts[["protection"]])
+    paste("Hardship gap only:", counts[["protection"]])
   )
   p <- ggplot(scatter_points, aes(h, p)) +
     annotate(
@@ -4356,13 +4466,13 @@ if (nrow(gap_fit$points) > 0) {
       family = "Open Sans", fontface = "bold", size = 3.4
     ) +
     labs(
-      title = "Health score against protection score",
+      title = "Health score against hardship score",
       subtitle = paste(
         "Standard deviations from the level typical at each country's spending;",
         "right and up are better"
       ),
       x = "Health score (right is better)",
-      y = "Protection score"
+      y = "Hardship score (up is less hardship)"
     ) +
     theme_deck()
   if (is.finite(health_z) && is.finite(protection_z)) {
@@ -4381,7 +4491,7 @@ if (nrow(gap_fit$points) > 0) {
 
 ## 12. How does financial protection compare with public spending?
 
-Financial hardship from healthcare payments is compared with government health expenditure per person at the time of each country’s most recent survey, using constant 2023 PPP international dollars and the revised 2025 SDG 3.8.2 definition where available. The fitted relationship indicates the hardship typically observed at comparable spending levels. `r if (is.finite(PROT_PPP$country$year)) paste0("For ", SHORT, " the latest survey is from ", PROT_PPP$country$year, ".") else paste0(SHORT, " has no survey of financial hardship in global data.")` Lower hardship relative to the benchmark is favourable, but may also reflect unmet healthcare needs rather than effective financial protection. Income-group medians combine the latest available surveys of member countries and therefore do not necessarily represent the same year.
+Financial hardship from healthcare payments is compared with government health expenditure per person at the time of each country’s most recent survey, using constant 2023 PPP international dollars and the revised 2025 SDG 3.8.2 definition where available. The fitted relationship indicates the hardship typically observed at comparable spending levels. `r if (is.finite(PROT_PPP$country$year)) paste0("For ", SHORT, " the latest survey is from ", PROT_PPP$country$year, ".") else paste0(SHORT, " has no survey of financial hardship in global data.")` Lower hardship relative to the benchmark is favorable, but may also reflect unmet healthcare needs rather than effective financial protection. Income-group medians combine the latest available surveys of member countries and therefore do not necessarily represent the same year.
 
 ```{r slide-12-financial-protection}
 # A country with a survey paired at market exchange rates but no 2023 PPP conversion keeps
@@ -4447,6 +4557,11 @@ for (version in versions) {
   if (!is.null(protection_fit$years)) {
     paired_years <- protection_fit$years
     out["Survey years"] <- paste0("latest survey (", paired_years[1], " to ", paired_years[2], ")")
+    # what the measure leaves out (World Bank team, 2 December 2026)
+    out["Scope of hardship"] <- paste(
+      "Hardship measures one side of financial protection and excludes people who forgo care",
+      "due to cost."
+    )
   }
   if (!is.na(own$measure)) {
     group <- protection_fit$group
@@ -4918,31 +5033,47 @@ if (n_shown > 0) {
     n_better == 0 ~ paste("none of the", n_shown),
     TRUE ~ paste(n_better, "of the", n_shown)
   )
-  out["Measures above the median"] <- paste0(how_many, " outcome and coverage measures")
+  # "had lower mortality or higher coverage than the median": "above" misread mortality, where
+  # lower is better (World Bank team, 1 and 2 December 2026)
+  out["Measures better than the median"] <- paste0(how_many, " measures")
 }
 
-# the first and the latest survey of financial hardship inside the window
+# The first and the latest survey of financial hardship inside the window. The deck no longer
+# prints this sentence on the slide: it moved to the speaker notes (World Bank team, 1 December
+# 2026), so we print it after the table and keep it out of the slide's values.
 hardship_row <- filter(TR$rows, id %in% "hardship")
-if (nrow(hardship_row) == 0) {
-  out["Financial hardship"] <- paste0(
-    "since ", window_start, ", so the direction of financial hardship is not known"
-  )
-} else if (hardship_row$verdict == "oneSurvey") {
-  out["Financial hardship"] <- paste0(
-    "One survey of financial hardship since ", window_start, " (",
-    pct_txt(hardship_row$latest), " in ", hardship_row$latest_year, ")"
-  )
-} else {
-  out["Financial hardship"] <- paste0(
+hardship_note <- NULL
+if (nrow(hardship_row) == 1 && hardship_row$verdict != "oneSurvey") {
+  hardship_from <- paste0(
     "from ", pct_txt(hardship_row$start), " in ", hardship_row$start_year,
     " to ", pct_txt(hardship_row$latest), " in ", hardship_row$latest_year
   )
+  hardship_change <- abs(hardship_row$latest - hardship_row$start)
+  hardship_tail <- paste0(
+    " (slide ", SLOT[["q02"]], "). Forgone care is unmeasured, so hardship alone cannot show a ",
+    "change in financial protection."
+  )
+  hardship_note <- if (hardship_row$verdict == "improving") {
+    paste0(
+      "Financial hardship from health costs ", ifelse(hardship_change < 2, "fell slightly", "fell"),
+      " ", hardship_from, hardship_tail
+    )
+  } else if (hardship_row$verdict == "worsening") {
+    paste0(
+      "Financial hardship from health costs ", ifelse(hardship_change < 2, "rose slightly", "rose"),
+      " ", hardship_from, hardship_tail
+    )
+  } else {
+    paste0("Financial hardship from health costs barely changed ", hardship_from, " (slide ",
+      SLOT[["q02"]], ").")
+  }
 }
 if (!is.null(FALLBACK_NOTE)) {
   out["Currency note"] <- FALLBACK_NOTE
 }
 slide_values[[SLOT[["q03"]]]] <- out
 show_values(SLOT[["q03"]])
+if (!is.null(hardship_note)) cat("Speaker note:", hardship_note, "\n")
 
 # Four panels: the country and the income-group median, year by year
 titles <- c(
@@ -5132,7 +5263,7 @@ if (!is.null(SLIDE8$main$plot)) print(SLIDE8$main$plot)
 
 ### Pooling and purchasing on the same slide
 
-The composition of `r poss(SHORT)` current health expenditure in `r if (isTRUE(POOL$ready)) POOL$year else "the latest year"` is presented by financing arrangement: compulsory government and insurance schemes, voluntary schemes, and household out-of-pocket payments. Comparisons use the `r ADJ` group median and interquartile range. A higher compulsory financing share generally indicates greater prepayment and risk pooling. External resources are classified by the financing schemes through which they are spent rather than shown as a separate scheme. Provider payment information identifies the principal arrangements for primary, outpatient, and hospital services; associated behavioural incentives are theoretical expectations informed by WHO guidance, not directly observed provider responses.
+The composition of `r poss(SHORT)` current health expenditure in `r if (isTRUE(POOL$ready)) POOL$year else "the latest year"` is presented by financing arrangement: compulsory government and insurance schemes, voluntary schemes, and household out-of-pocket payments. Comparisons use the `r ADJ` group median and interquartile range. A higher compulsory financing share generally indicates greater prepayment and risk pooling. External resources are classified by the financing schemes through which they are spent rather than shown as a separate scheme. Provider payment information identifies the principal arrangements for primary, outpatient, and hospital services; associated behavioral incentives are theoretical expectations informed by WHO guidance, not directly observed provider responses.
 
 ```{r slide-15-pooling-purchasing}
 # The provider payment sentence: the main methods by level of care, as recorded
@@ -5252,7 +5383,7 @@ if (SVC$ready && !is.null(FALLBACK_NOTE)) {
 show_values(SLOT[["bp01"]])
 
 if (POOL$ready) {
-  # each scheme: the country (dot), the median (tick) and the middle half of the group (grey bar)
+  # each scheme: the country (dot), the median (tick) and the middle half of the group (gray bar)
   schemes_shown$row <- factor(
     POOL_LABEL[schemes_shown$id],
     levels = rev(POOL_LABEL[schemes_shown$id])
@@ -5284,7 +5415,7 @@ if (POOL$ready) {
     labs(
       title = paste0("Current health spending by financing scheme, ", POOL$year),
       subtitle = paste0(
-        "Dot: ", SHORT, ". Tick: ", ADJ, " median. Grey bar: the middle half of the group"
+        "Dot: ", SHORT, ". Tick: ", ADJ, " median. Gray bar: the middle half of the group"
       ),
       x = "% of current health spending",
       y = NULL
@@ -5295,9 +5426,9 @@ if (POOL$ready) {
 
 ## Health workforce and medicines
 
-The left panel compares the country's health workforce density with the income-group median and the WHO benchmark, and the right panel shows who pays for medicines. We count doctors, nurses and midwives together per 1,000 people in years when the relevant professions are reported together. We compare the country's estimates with the `r ADJ` median and the WHO reference of 4.45 health workers per 1,000 people. The WHO reference is associated with reaching the median of twelve SDG tracer indicators and serves as a broad planning benchmark. Staffing requirements for individual facilities need a separate assessment. Changes over time may reflect differences in reporting, such as whether counts include private-sector workers or cover licensed or actively practising professionals.
+The left panel compares the country's health workforce density with the income-group median and the WHO benchmark, and the right panel shows who pays for medicines. We count doctors, nurses and midwives together per 1,000 people in years when the relevant professions are reported together. We compare the country's estimates with the `r ADJ` median and the WHO reference of 4.45 health workers per 1,000 people. The WHO reference is associated with reaching the median of twelve SDG tracer indicators and serves as a broad planning benchmark. Staffing requirements for individual facilities need a separate assessment. Changes over time may reflect differences in reporting, such as whether counts include private-sector workers or cover licensed or actively practicing professionals.
 
-The right panel shows who finances medicines and other medical goods bought outside an outpatient consultation or inpatient stay. We calculate spending in WHO health accounts category HC.5.1 as a share of `r poss(SHORT)` current health expenditure and use a pie chart to show the financing split in the latest year. The health accounts record medicines supplied during outpatient or inpatient care under the corresponding service, so the share covers only purchases outside those services. Private financing combines households, insurers, non-profit organisations and businesses. The global data do not consistently identify household out-of-pocket spending on medicines separately. Facility-level data on medicine availability (SDG indicator 3.b.3) remain limited. We calculate the workforce series and medicine shares in the preceding chunks and use the chunk below to build the slide's text and two figures.
+The right panel shows who finances medicines and other medical goods bought outside an outpatient consultation or inpatient stay. We calculate spending in WHO health accounts category HC.5.1 as a share of `r poss(SHORT)` current health expenditure and use a pie chart to show the financing split in the latest year. The health accounts record medicines supplied during outpatient or inpatient care under the corresponding service, so the share covers only purchases outside those services. Private financing combines households, insurers, non-profit organizations and businesses. The global data do not consistently identify household out-of-pocket spending on medicines separately. Facility-level data on medicine availability (SDG indicator 3.b.3) remain limited. We calculate the workforce series and medicine shares in the preceding chunks and use the chunk below to build the slide's text and two figures.
 
 ```{r slide-wm01-workforce-medicines}
 # Fixed wording of the slide that carries digits: SDG indicator 3.b.3 in the source line
@@ -5347,7 +5478,7 @@ if (!WF$ready) {
   out["Latest value on the chart"] <- density_text[["value"]]
   out["Threshold on the chart"] <- "4.45"
   out["Workforce note"] <- paste0(
-    "Doctors, nurses and midwives per 1,000 people. Dashed grey: median of ", WF$N, " ", ADJ,
+    "Doctors, nurses and midwives per 1,000 people. Dashed gray: median of ", WF$N, " ", ADJ,
     " countries, each country's latest value in the five years to the year shown. Gold: WHO ",
     "threshold for the SDG health targets (2016)."
   )
@@ -5592,6 +5723,24 @@ if (PREV$ready && PREV$tier %in% c("gov", "all")) {
   }
 }
 AREA <- !is.null(FN_PTS) && nrow(FN_PTS) >= 2 # the deck draws the area chart from two years
+
+# The longest run of three or more consecutive years in which every function's share repeats
+# the first year of the run (within 0.05 points): the split of one year applied to the others
+# (World Bank team, 2 December 2026). No standard function finds such a run.
+FN_FLAT <- NULL
+if (AREA) {
+  shares_matrix <- as.matrix(FN_PTS[FN_GROUPS$key])
+  for (i in seq_len(nrow(FN_PTS))) {
+    j <- i
+    while (j < nrow(FN_PTS) && FN_PTS$year[j + 1] == FN_PTS$year[j] + 1 &&
+      all(abs(shares_matrix[j + 1, ] - shares_matrix[i, ]) < 0.05)) {
+      j <- j + 1
+    }
+    if (j - i >= 2 && (is.null(FN_FLAT) || FN_PTS$year[j] - FN_PTS$year[i] > diff(FN_FLAT))) {
+      FN_FLAT <- c(FN_PTS$year[i], FN_PTS$year[j])
+    }
+  }
+}
 TIER_WORDS <- list(
   gov = c("Preventive care", "Curative care", "government health spending"),
   cofog = c(
@@ -5650,7 +5799,7 @@ if (!PREV$ready && nrow(NEED) == 0) {
     "under 5 points count as 5). Values use each measure's own unit."
   )
   out["Side sentence"] <- paste0(
-    "How spending is shared across regions, population groups and programmes is not in global ",
+    "How spending is shared across regions, population groups and programs is not in global ",
     "data."
   )
 } else {
@@ -5681,6 +5830,15 @@ if (!PREV$ready && nrow(NEED) == 0) {
     "In ", last$year, ", ", tolower(tier_words[1]), " took ", pct1(last$prev), " of ",
     tier_words[3], change, curative_part, "."
   )
+  # inside a run of identical splits the answer says that the split shows no trend
+  if (!is.null(PREV$flat) && !is.null(earlier) && earlier$year >= PREV$flat[1] &&
+    last$year <= PREV$flat[2]) {
+    out["Lead"] <- paste0(
+      "In ", last$year, ", ", tolower(tier_words[1]), " took ", pct1(last$prev), " of ",
+      tier_words[3], curative_part, ". The reported split stays the same from ", PREV$flat[1],
+      " to ", PREV$flat[2], " and shows no trend."
+    )
+  }
   covid_years <- 2020:2022
   if (AREA) {
     # the years inside the drawn span that have no data, named in the note
@@ -5697,6 +5855,20 @@ if (!PREV$ready && nrow(NEED) == 0) {
         "; the chart omits ", if (length(missing_years) > 1) "them" else "it", "."
       )
     }
+    # the labels the chart itself carries: the hatched run of identical splits, and every year
+    # without data between two drawn years, which the evenly spaced axis skips
+    if (!is.null(FN_FLAT)) {
+      out["Hatched label"] <- paste0("Same reported split, ", FN_FLAT[1], " to ", FN_FLAT[2])
+    }
+    for (i in seq_len(nrow(FN_PTS))[-1]) {
+      gap_years <- FN_PTS$year[i] - FN_PTS$year[i - 1]
+      if (gap_years >= 2) {
+        out[paste0("No data label ", i)] <- paste0(
+          "No data ", FN_PTS$year[i - 1] + 1,
+          if (gap_years > 2) paste0(" to ", FN_PTS$year[i] - 1) else ""
+        )
+      }
+    }
     # the latest year's shares beside the last year, for bands of 4% or more
     latest_shares <- unlist(FN_PTS[nrow(FN_PTS), FN_GROUPS$key])
     for (k in seq_along(latest_shares)) {
@@ -5708,7 +5880,16 @@ if (!PREV$ready && nrow(NEED) == 0) {
       "Share of ", OF_SHORT[[PREV$tier]], " by health care function (SHA 2011; ",
       TIER_NOTE[[PREV$tier]], "), ", min(FN_PTS$year),
       " to ", max(FN_PTS$year), ". Other or not allocated includes HC.9 and any part not ",
-      "covered by reported functions.", skipped_note,
+      "covered by reported functions.",
+      if (!is.null(FN_FLAT)) {
+        paste0(
+          " Hatched: the same split is reported from ", FN_FLAT[1], " to ", FN_FLAT[2],
+          " (probably one year's split reused), so those years show no trend."
+        )
+      } else {
+        ""
+      },
+      skipped_note,
       if (any(FN_PTS$year %in% covid_years)) {
         " 2020 to 2022 include COVID-19 testing and vaccination in preventive care."
       } else {
@@ -5786,8 +5967,32 @@ if (AREA) {
   every_other <- if (nrow(FN_PTS) <= 9) seq_len(nrow(FN_PTS)) else union(
     seq(1, nrow(FN_PTS), by = 2), nrow(FN_PTS)
   )
-  ggplot(areas, aes(step, v, fill = fn)) +
-    geom_area(colour = NA) +
+  # the hatched run of identical splits, in steps of the evenly spaced axis
+  flat_steps <- if (is.null(FN_FLAT)) NULL else match(FN_FLAT, FN_PTS$year)
+  area_plot <- ggplot(areas, aes(step, v, fill = fn)) +
+    geom_area(colour = NA)
+  if (!is.null(flat_steps)) {
+    area_plot <- area_plot +
+      annotate(
+        "rect", xmin = flat_steps[1], xmax = flat_steps[2], ymin = 0, ymax = 100,
+        fill = "white", alpha = 0.45
+      ) +
+      annotate(
+        "label", x = mean(flat_steps), y = 92, label = out[["Hatched label"]], fontface = "bold",
+        family = "Open Sans", size = 3.3, fill = "white", linewidth = 0
+      )
+  }
+  # a year without data gets a dotted line and a label, on a white box
+  gaps <- which(diff(FN_PTS$year) >= 2)
+  if (length(gaps) > 0) {
+    area_plot <- area_plot +
+      geom_vline(xintercept = gaps + 0.5, linetype = "dotted", linewidth = 0.8) +
+      annotate(
+        "label", x = gaps + 0.5, y = 8, label = unname(out[paste0("No data label ", gaps + 1)]),
+        fontface = "bold", family = "Open Sans", size = 3.3, fill = "white", linewidth = 0
+      )
+  }
+  area_plot +
     scale_fill_manual(
       values = c(
         "Curative care" = WB[["dark"]], "Preventive care" = WB[["teal"]],
@@ -5862,7 +6067,7 @@ if (AREA) {
 
 ## What is health budget space?
 
-Health budget space is the additional government health spending that could plausibly fit within the next one to two budget cycles, given projected economic and fiscal conditions and a feasible change in health's share of government spending. The definition concerns what a budget can accommodate. Setting an optimal or aspirational spending target is a separate exercise. The near-term horizon covers the first two years after the October 2026 IMF forecast vintage, and the medium-term strategic outlook extends to the final projection year. We compare the passive scenario, which holds health's share of government spending constant, with the additional spending from raising the share along the health priority ladder. The slide uses the two horizons from the projection below and presents the framework without country-specific estimates.
+Health budget space is the additional government health expenditure that can be accommodated, given the expected macro-fiscal envelope and a feasible change in health's share of government spending, without any prejudice to the sustainability of the government's financial position (Heller, 2006). The definition concerns what a budget can accommodate. Setting an optimal or aspirational spending target is a separate exercise. The slide leaves the two horizons to its two cards: the near-term horizon covers the first two years after the October 2026 IMF forecast vintage, and the medium-term strategic outlook extends to the final projection year. We compare the passive scenario, which holds health's share of government spending constant, with the additional spending from raising the share along the health priority ladder. The slide uses the two horizons from the projection below and presents the framework without country-specific estimates.
 
 ```{r slide-bs-budget-space}
 # The horizons come from the projection: the first projection year after the IMF vintage and the
@@ -5871,6 +6076,16 @@ years_ahead <- if (PROJ$ready) PROJ$rows$year else integer()
 near <- if (any(years_ahead > VINTAGE)) years_ahead[years_ahead > VINTAGE][1] else VINTAGE + 1
 last_year <- if (length(years_ahead) > 0) max(years_ahead) else VINTAGE + 5
 slide_values[[SLOT[["bs"]]]] <- c(
+  # the definition carries Heller's own clause and no longer says "plausibly" (World Bank team,
+  # 2 December 2026)
+  "Definition" = paste(
+    "Health budget space is the additional government health expenditure that can be",
+    "accommodated, given the expected macro-fiscal envelope and a feasible change in health's",
+    "share of government spending, without any prejudice to the sustainability of the",
+    "government's financial position (Heller, 2006). It is not an optimal or aspirational",
+    "health-spending target."
+  ),
+  "Near-term question" = "what more the next budgets can accommodate",
   "Near-term horizon" = paste0("the next one to two budget cycles (", near, " to ", near + 1, ")"),
   "Medium-term horizon" = paste0("through ", last_year, ", the longer-term perspective"),
   "Ladder" = paste0(
@@ -5953,7 +6168,7 @@ first_fit <- function(candidates, bold_figures_wider = FALSE) {
 }
 strip_tags <- function(x) gsub("<[^>]+>", "", x)
 
-# a table of the labelled values, as the slide builds them: every projected amount needs the
+# a table of the labeled values, as the slide builds them: every projected amount needs the
 # slide's chart unit and which value labels fit (the deck prints every second label when
 # they would collide)
 nice_ticks <- function(lo, hi, count = 5) {
@@ -6050,13 +6265,14 @@ F03_VALUES <- function(lcu, tag = NULL) {
     for (i in which(shown)) out[paste("Column label", p$year[i])] <- labels[i]
     out["Right heading"] <- paste0("Projected health spending per person, ", axc$label)
     out["Right note"] <- paste0(
-      p$year[1], ": WHO GHED; later years projected with the elasticity on ",
+      p$year[1], ": WHO GHED. Later years apply the elasticity to ",
       if (PROJ$growth$source == "weo") {
         "the IMF's real GDP per person growth"
       } else {
         "past GDP growth"
       },
-      ". All sources of current health spending."
+      ". The bars show total current health spending from all sources, not one of the government",
+      " scenarios; slide ", SLOT[["f06"]], " uses the same total."
     )
   } else {
     out["Right message"] <- paste0(
@@ -6254,10 +6470,16 @@ F04_VALUES <- function(lcu, tag = NULL) {
   for (i in seq_len(nrow(table_cells))) {
     out[paste("Row", table_cells$Year[i])] <- paste(unlist(table_cells[i, ]), collapse = " ")
   }
+  # where each assumption comes from (World Bank team, 2 December 2026)
   out["Note"] <- paste0(
     a$year, ": WHO GHED", if (F04$split) " and IMF net lending" else "",
-    "; later years: IMF World Economic Outlook paths applied to ", a$year,
-    ", health's share held. ",
+    ". Later years apply IMF World Economic Outlook (October 2026) paths to ", a$year, " for ",
+    if (F04$split) {
+      "real GDP per person growth, revenue (% of GDP) and spending (% of revenue)"
+    } else {
+      "real GDP per person growth and government spending (% of GDP)"
+    },
+    "; health's share stays at its ", a$year, " level. ",
     if (k$lcu) k$note else "US$ at base-year prices", ".",
     if (!HAS_LCU) paste0(" ", FALLBACK_NOTE) else ""
   )
@@ -6395,9 +6617,18 @@ F05_VALUES <- function(lcu, tag = NULL) {
     )
   }
   if (is.finite(LA$own)) {
+    # plain words for "the ladder asks" (World Bank team, 2 December 2026): the country's own
+    # pace, and the pace that the step of +1.5 points in five years needs
+    pace <- abs(LA$own_pace)
+    pace_direction <- case_when(LA$own_pace > 0.005 ~ "rose", LA$own_pace < -0.005 ~ "fell", TRUE ~ "held")
+    own_pace_text <- if (pace_direction == "held") {
+      paste0("held steady from ", LA$y0, " to ", LA$y1)
+    } else {
+      paste0(pace_direction, " ", num(pace, pct_dec(pace, 2)), " points a year from ", LA$y0, " to ", LA$y1)
+    }
     out["Side 1"] <- paste0(
-      cap_first(name_own), "'s own pace from ", LA$y0, " to ", LA$y1, " was ", num(LA$own_pace, 2),
-      " points a year; the ladder asks about 0.3 a year."
+      "Health's share in ", name_own, " ", own_pace_text,
+      ". A rise of 1.5 points in five years needs about 0.3 points a year."
     )
   }
   out["Side 2"] <- paste0(
@@ -6466,7 +6697,7 @@ if (!is.null(F05_MAIN$chart)) {
 }
 ```
 
-## What fiscal space can growth and health prioritisation create?
+## What fiscal space can growth and health prioritization create?
 
 We estimate how much economic growth and a higher priority for health could add to government health spending per person. We show the projected change from `r if (PROJ$ready) PROJ$base$year else "the base year"` in `r CUR_NAME` at constant 2023 prices. We attribute the change to economic growth, total government expenditure and health's share of government expenditure. The passive scenario applies the projected economic and fiscal trends while holding health's share constant. The health priority ladder sets changes in health's share of government spending from the 2026 estimate at +0.5 percentage point after one year, +1 point after three years and +1.5 points after five years. We use the steps as benchmarks for discussion. To contextualise the largest step, we compare the increase with the changes in health's share that the country and the countries in its income group recorded over the five years to the base year. Assessing political or fiscal feasibility would require further evidence. We fix the income-group benchmarks at the base year, although spending in those countries may grow during the projection period.
 
@@ -6633,7 +6864,7 @@ Q10_VALUES <- function(lcu, tag = NULL) {
   plot_width <- 1000 - 168 - 24
   span <- (max_pos - min_neg) / max(0.3, (plot_width - end_width) / plot_width)
   part_names <- c(
-    growth = "economic growth", budget = "government budget", prio = "reprioritisation"
+    growth = "economic growth", budget = "government budget", prio = "reprioritization"
   )
   is_estimate <- rows$year == start_year & start_year != b_year & !(rows$h %in% HORIZONS)
   row_labels <- paste(
@@ -6645,7 +6876,7 @@ Q10_VALUES <- function(lcu, tag = NULL) {
       change <- rows[[part]][r]
       if (!is.finite(change) || abs(change) < 1e-9) next
       label <- bar_text(change)
-      # a part is labelled only when its bar is wide enough to hold the label
+      # a part is labeled only when its bar is wide enough to hold the label
       if (abs(change) / span * plot_width >= nchar(label) * 22 * 0.6 + 14) {
         out[paste0("Bar label, ", rows$year[r], ", ", part_names[[part]])] <- label
       }
@@ -6761,7 +6992,7 @@ Q10_VALUES <- function(lcu, tag = NULL) {
   out["Medium-term"] <- paste0(
     "Medium-term strategic outlook (to ", last_row$year, "): in the passive scenario, ",
     growth_part,
-    " and ", budget_part, "; the increase attributable to reprioritisation toward health, the ",
+    " and ", budget_part, "; the increase attributable to reprioritization toward health, the ",
     "ladder's +1.5 points to a share of ", pct_txt(last_row$share), compare, ", adds ",
     money(last_row$prio), " more."
   )
@@ -6848,7 +7079,7 @@ if (!is.null(Q10_MAIN$rows)) {
 
 ## How much more funding is needed, and what would it buy?
 
-We estimate the additional annual funding under the two fiscal scenarios and illustrate the potential mortality benefits and their economic value. We evaluate both scenarios in the final projection year. Scenario 1 follows the passive projection and scenario 2 adds the health priority ladder. We measure additional annual government health expenditure against a baseline that holds 2023 spending per person constant. We use an expenditure-mortality elasticity of -0.13 to illustrate how many deaths could be averted, then estimate the economic value of the mortality reduction using a full-income framework. We apply the cross-country association to projected deaths in `r poss(SHORT)` and assume an immediate, proportionate mortality reduction across age groups, with no allowance for implementation delays or differences in intervention effectiveness. We present the results solely as illustrations of the possible scale of benefits under those assumptions. Estimating the returns to a specific national investment package requires programme-specific costing and impact modelling.
+We estimate the additional annual funding under the two fiscal scenarios and illustrate the potential mortality benefits and their economic value. We evaluate both scenarios in the final projection year. Scenario 1 follows the passive projection and scenario 2 adds the health priority ladder. We measure additional annual government health expenditure against a baseline that holds 2023 spending per person constant. We use an expenditure-mortality elasticity of -0.13 to illustrate how many deaths could be averted, then estimate the economic value of the mortality reduction using a full-income framework. We apply the cross-country association to projected deaths in `r poss(SHORT)` and assume an immediate, proportionate mortality reduction across age groups, with no allowance for implementation delays or differences in intervention effectiveness. We present the results solely as illustrations of the possible scale of benefits under those assumptions. Estimating the returns to a specific national investment package requires program-specific costing and impact modeling.
 
 ```{r slide-q11-funding-needed}
 # Fixed wording of the slide that carries digits
@@ -6922,8 +7153,8 @@ Q11_VALUES <- function(lcu, tag = NULL) {
       "funding and what it would buy cannot be shown."
     )
     out["Message"] <- paste0(
-      "Both scenarios, Passive and Passive plus the priority ladder, use the government health ",
-      "spending projection from the fiscal space slide."
+      "Passive and Increased prioritization use the government health spending projection from ",
+      "the fiscal space slide."
     )
     return(list(values = out))
   }
@@ -7020,7 +7251,7 @@ Q11_VALUES <- function(lcu, tag = NULL) {
     if (length(fitting) > 0) {
       lead <- fitting[1]
     } else {
-      who <- "prioritising health"
+      who <- "prioritizing health"
       fallback <- c(
         paste0(
           "By <b>", horizon_year, "</b>, ", who, " would ", change_of(main), total_main, against,
@@ -7080,7 +7311,7 @@ Q11_VALUES <- function(lcu, tag = NULL) {
     pct_txt(share0), " Assumption: ", assumption1
   )
   out["Card 2"] <- paste0(
-    "Scenario 2. Passive plus the priority ladder Key lever: health's share of government ",
+    "Scenario 2. Increased prioritization Key lever: health's share of government ",
     "spending, ", pct_txt(share0), " in ", b_year, " to ",
     pct_txt(share_end),
     " in ", horizon_year, " Assumption: ", assumption2
@@ -7160,12 +7391,12 @@ Q11_VALUES <- function(lcu, tag = NULL) {
       out["Value of lives"] <- why
     }
     out["Note"] <- paste0(
-      "Against ", b_year, " government health spending per person held constant", held,
-      ". Deaths use a cross-country spending elasticity of mortality (-0.13) applied to projected ",
-      "deaths. Value: full income; each statistical life is valued at 160 times income per person ",
-      "(less from age 75). This is an illustrative association, not a forecast.",
-      if (neg) " Below zero: spending falls, with more deaths." else "",
-      " Method in the notes.", if (!HAS_LCU) paste0(" ", FALLBACK_NOTE) else ""
+      "Baseline: ", b_year, " government health spending per person held constant", held,
+      ". Across countries, 10% more health spending per person goes with about 1.2% fewer deaths ",
+      "(elasticity -0.13). Estimates apply the elasticity to projected deaths. Full income values ",
+      "a statistical life at 160 times income per person (less from age 75). Illustrative, not a ",
+      "forecast", if (neg) ". Below zero, spending falls and deaths rise" else "",
+      ". Method in the notes.", if (!HAS_LCU) paste0(" ", FALLBACK_NOTE) else ""
     )
   }
   list(values = out, ordered = if (!flat) ordered else NULL, unit = if (!flat) unit else NULL,
@@ -7177,7 +7408,7 @@ knitr::kable(tibble::enframe(
   slide_values[[SLOT[["q11"]]]], name = "What the slide prints", value = "Value"
 ))
 
-# The figure: the three panels, scenario 1 in grey and scenario 2 in blue
+# The figure: the three panels, scenario 1 in gray and scenario 2 in blue
 if (!is.null(Q11_MAIN$ordered)) {
   o <- Q11_MAIN$ordered
   panel_titles <- c(
@@ -7217,230 +7448,6 @@ if (!is.null(Q11_MAIN$ordered)) {
 }
 ```
 
-## 3. Bottom line up front
-
-The bottom line up front (BLUF) appears first in the deck and draws on six later slides. The slides cover the fiscal constraint (slide 6), the drivers of past change (slide 8), the SDG health targets (slide 5), financial protection (slide 12), the health priority ladder (slide 21) and the external financing projection (slide 10). We build the BLUF last in the notebook, once the six sets of results are available, and take each slide reference from the table of slide positions. We omit a message if the source slide has no finding for the country. Each message gives the finding in bold, followed by one sentence of detail and the slide number in brackets.
-
-```{r slide-k01-bottom-line}
-# Fixed wording of the slide that carries digits
-TEMPLATE_B <- c(TEMPLATE_B, "\\+0\\.5 point\\)", "\\+1 point\\)")
-
-K01_NAMES <- c(
-  rev = "revenue mobilisation", stance = "fiscal stance", spend = "government spending"
-)
-# "a, b and c": the deck's list of names
-k01_list <- function(x) knitr::combine_words(x, and = " and ", oxford_comma = FALSE)
-k01_points <- character()
-# one point: the finding, its detail without the final full stop, and the slide it comes from;
-# NULL when the slide has nothing to quote
-k01_point <- function(key, finding, detail) {
-  slide <- SLOT[[key]]
-  if (is.null(slide) || is.na(slide) || is.null(finding) || is.null(detail)) {
-    return(NULL)
-  }
-  paste0(finding, " ", sub("\\.$", "", detail), " (slide ", slide, ").")
-}
-
-# 1. The main fiscal constraint of the decomposition (slide 6): revenue mobilisation, fiscal stance
-#    or the size of government spending, with the figures as the slide prints them
-if (isTRUE(Q09$ready) && isTRUE(Q09$peer_ok)) {
-  if (is.na(Q09$binding)) {
-    k01_points <- c(k01_points, k01_point(
-      "q09", "No fiscal budget step meets the binding constraint test.",
-      paste0(
-        "No fiscal step is over 5% below the income-group median. Health reprioritisation is ",
-        "assessed separately."
-      )
-    ))
-  } else {
-    binding_step <- Q09$steps[Q09$steps$step == Q09$binding, ]
-    if (is.finite(binding_step$value) && is.finite(binding_step$median)) {
-      shown <- function(x) if (Q09$binding == "stance") num(x, 1) else pct_txt(x, 2)
-      figures <- if (Q09$binding == "stance") {
-        paste0(
-          "government spending of ", shown(binding_step$value), " times revenue, against ",
-          shown(binding_step$median), " at the income-group median"
-        )
-      } else {
-        paste0(
-          if (Q09$binding == "rev") "revenue" else "government spending", " of ",
-          shown(binding_step$value), " of GDP, against ", shown(binding_step$median),
-          " at the income-group median"
-        )
-      }
-      k01_points <- c(k01_points, k01_point(
-        "q09", paste0(cap_first(K01_NAMES[[Q09$binding]]), " is the main fiscal constraint."),
-        paste0(
-          "In ", Q09$year, ", ", SHORT_NAME, " had ", figures,
-          "; health's share of government spending is assessed separately."
-        )
-      ))
-    }
-  }
-}
-
-# 2. What drove the change in government health spending (slide 8): the yearly change and the
-#    three contributions of the decomposition
-if (!is.null(TR$dec) && is.finite(TR$dec[["total"]])) {
-  contribution <- function(x) paste0(ifelse(x >= 0, "+", "-"), num(abs(x), 1), "%")
-  parts <- c(
-    "the economy" = TR$dec[["income"]],
-    "government spending as a share of GDP" = TR$dec[["pie"]],
-    "health's share of government spending" = TR$dec[["slice"]]
-  )
-  if (all(is.finite(parts))) {
-    k01_points <- c(k01_points, k01_point(
-      "a3",
-      paste0(
-        "Real government health spending per person ",
-        ifelse(TR$dec[["total"]] >= 0, "rose", "fell"),
-        " ", num(abs(TR$dec[["total"]]), 1), "% a year from ", TR$window$y0, " to ", TR$window$y1,
-        "."
-      ),
-      paste0(
-        "Annual contributions: ", k01_list(paste(names(parts), contribution(parts))),
-        "; the decomposition shows where the change came from, not why."
-      )
-    ))
-  }
-}
-
-# 3. The SDG health targets (slide 5): how many are met, on track or off track
-sdg_known <- Filter(function(r) r$status != "na", sdg_rows)
-if (length(sdg_known) > 0) {
-  k01_status <- vapply(sdg_known, function(r) r$status, "")
-  k01_nouns <- function(status) {
-    vapply(sdg_known[k01_status %in% status], function(r) r$spec$noun, "")
-  }
-  k01_counts <- c(sum(k01_status == "met"), sum(k01_status == "on"), sum(k01_status == "off"))
-  k01_verbs <- c("has met", "is on track for", "is off track for")
-  some <- if (length(sdg_known) == length(sdg_rows)) "" else " with data"
-  if (sum(k01_counts > 0) == 1) {
-    head_text <- paste0(
-      SHORT_NAME, " ", k01_verbs[k01_counts > 0], " all ", length(sdg_known),
-      " SDG health targets for 2030", some, "."
-    )
-  } else {
-    head_text <- paste0(
-      SHORT_NAME, " ",
-      k01_list(paste(k01_verbs[k01_counts > 0], k01_counts[k01_counts > 0])), " of ",
-      length(sdg_known), " SDG health targets for 2030", some, "."
-    )
-  }
-  on_or_met <- c(k01_nouns("met"), k01_nouns("on")) # the met targets first, as the deck lists them
-  detail <- if (k01_counts[3] > 0) {
-    paste0(
-      "At the recent pace, off track for: ", k01_list(k01_nouns("off")),
-      if (length(on_or_met) > 0) paste0("; met or on track: ", k01_list(on_or_met)) else "", "."
-    )
-  } else {
-    paste0(
-      "Met or on track for: ", k01_list(on_or_met),
-      "; paths to 2030 are illustrative, not forecasts."
-    )
-  }
-  k01_points <- c(k01_points, k01_point("o05", head_text, detail))
-}
-
-# 4. Financial protection (slide 12): the survey rate and the typical rate at the same spending
-protection <- PROT_PPP$country
-protection_known <- !is.na(protection$measure) && is.finite(protection$value) &&
-  is.finite(protection$expected) && is.finite(protection$spending)
-if (protection_known) {
-  measure <- if (protection$measure == "hardship") {
-    "faced financial hardship from health costs"
-  } else {
-    "spent more than 10% of the household budget on health"
-  }
-  k01_points <- c(k01_points, k01_point(
-    "q02", paste0(pct_txt(protection$value), " of people ", measure, " in ", protection$year, "."),
-    paste0(
-      "At this level of government health spending, the typical rate was ",
-      pct_txt(protection$expected), "."
-    )
-  ))
-}
-
-# 5. The health priority ladder (slide 21): the value of the steps, and how the largest compares
-#    with the past
-if (isTRUE(F05_MAIN$ladder$y1 > 0) && !is.null(F05_MAIN$steps)) {
-  k <- make_kit(LCU_MAIN)
-  ladder_steps <- F05_MAIN$steps
-  near <- ladder_steps[2, ]
-  core <- ladder_steps[3, ]
-  reach <- ladder_steps[4, ]
-  if (all(is.finite(c(near$value, core$value, reach$value)))) {
-    step_value <- function(s) k$pp(k$conv(s$value, PROJ$base$year))
-    reach_verdict <- PROJ$ladder$verdicts[["reach"]]
-    pace_say <- if (is.null(reach_verdict)) {
-      NULL
-    } else if (reach_verdict$key == "none" && grepl("^No past", reach_verdict$text)) {
-      "has no past pace to compare with"
-    } else {
-      c(
-        own = "is within the country's own past pace",
-        typical = "is within the income-group median pace",
-        reach = "matches the income group's top-quarter pace",
-        stretch = "is faster than most countries in the income group achieved",
-        none = "is above the country's own past pace"
-      )[[reach_verdict$key]]
-    }
-    k01_points <- c(k01_points, k01_point(
-      "f05",
-      paste0(
-        "A 1.5-point rise in health's share of government spending by ", reach$year,
-        " would add ", step_value(reach), " per person."
-      ),
-      paste0(
-        "Earlier steps on the health priority ladder add ", step_value(near), " per person by ",
-        near$year, " (+0.5 point) and ", step_value(core), " by ", core$year, " (+1 point)",
-        if (!is.null(pace_say)) paste0("; the 1.5-point step ", pace_say) else "", "."
-      )
-    ))
-  }
-}
-
-# 6. External financing (slide 10): the out-of-pocket share if external financing falls by a fifth
-if (isTRUE(f06$ready) && nrow(f06$rows) >= 2) {
-  first_year <- f06$rows[1, ]
-  last_year_row <- f06$rows[nrow(f06$rows), ]
-  direction <- if (last_year_row$pct_oop > first_year$pct_oop + 0.05) {
-    "rise"
-  } else if (last_year_row$pct_oop < first_year$pct_oop - 0.05) {
-    "fall"
-  } else {
-    "stay"
-  }
-  k01_points <- c(k01_points, k01_point(
-    "f06",
-    paste0(
-      "If external financing falls 20% by ", last_year_row$year,
-      ", the out-of-pocket share of health spending is projected to ",
-      if (direction == "stay") {
-        paste0("stay near ", pct_txt(first_year$pct_oop))
-      } else {
-        paste0(
-          direction, " from ", pct_txt(first_year$pct_oop), " to ", pct_txt(last_year_row$pct_oop)
-        )
-      }, "."
-    ),
-    paste0(
-      "In this illustrative accounting projection, external financing's share falls from ",
-      pct_txt(first_year$pct_ext), " to ", pct_txt(last_year_row$pct_ext), "."
-    )
-  ))
-}
-
-out <- unlist(k01_points)
-if (length(out) == 0) out <- "Key findings are unavailable for this profile."
-names(out) <- paste("Point", seq_along(out))
-out["Source"] <- paste0(
-  "The country profile slides named in brackets; each slide gives its sources and methods."
-)
-slide_values[[SLOT[["k01"]]]] <- out
-show_values(SLOT[["k01"]])
-```
-
 ## Annex. Introduction
 
 The annex divider lists the annex slides using the titles and slide numbers from the contents slide.
@@ -7461,7 +7468,7 @@ knitr::kable(tibble::enframe(
 
 ## Annex A15. Are health outcomes commensurate with health spending?
 
-On slide 39, we compare premature mortality from noncommunicable diseases with health spending per person in PPP international dollars across countries in `r if (isTRUE(HEALTH_PPP$ready)) HEALTH_PPP$cyear else "the benchmark year"`. We fit a curve to estimate the mortality level typical at each spending level. We plot `r SHORT` relative to the curve and compare results with four geographically relevant countries with similar spending. The composite score combines premature mortality from noncommunicable diseases, under-five mortality and maternal mortality. Countries below the curve have lower mortality than the benchmark at their spending level. The comparison describes an association across countries. Estimates of mortality from noncommunicable diseases may rely on statistical modelling where vital registration is incomplete. The US dollar copy in annex slide 26 uses the same calculations and appears with the other US dollar copies below.
+On slide 39, we compare premature mortality from noncommunicable diseases with health spending per person in PPP international dollars across countries in `r if (isTRUE(HEALTH_PPP$ready)) HEALTH_PPP$cyear else "the benchmark year"`. We fit a curve to estimate the mortality level typical at each spending level. We plot `r SHORT` relative to the curve and compare results with four geographically relevant countries with similar spending. The composite score combines premature mortality from noncommunicable diseases, under-five mortality and maternal mortality. Countries below the curve have lower mortality than the benchmark at their spending level. The comparison describes an association across countries. Estimates of mortality from noncommunicable diseases may rely on statistical modeling where vital registration is incomplete. The US dollar copy in annex slide 26 uses the same calculations and appears with the other US dollar copies below.
 
 ```{r slide-39-health-for-spending}
 # How each measure is printed: decimals, a % sign, its name in the sentence, its unit and its
@@ -8621,15 +8628,15 @@ TEMPLATE <- c(
   "\\(0 to 100\\)", "constant 2023", "2023 prices", "2023 PPP", "October 2026", "August 2026",
   "Workforce 2030 \\(2016\\)", "SDG health targets \\(2016\\)",
   "World Population Prospects 2024", "Medicine 2017", "Global health 2050 \\(2024\\)",
-  "Heller \\(2006\\)", "Tandon and Cashin \\(2010\\)", "Barroy and Gupta \\(2020\\)",
+  "Heller \\(2006\\)", "\\(Heller, 2006\\)", "Tandon and Cashin \\(2010\\)", "Barroy and Gupta \\(2020\\)",
   "\\(draft, 2026\\)", "more than 5%", "more than 10%", "\\+1 point", "up 1 point",
   "dashed line = 100%", "25th to 75th percentile", "CC[ A-Z-]* [0-9.]+", "160 times",
-  "\\(-0\\.13\\)", "age 75", "(?i)scenario [12]", "WHO threshold of 4\\.45", "-0\\.5",
+  "\\(elasticity -0\\.13\\)", "10% more health spending per person goes with about 1\\.2% fewer deaths", "age 75", "(?i)scenario [12]", "WHO threshold of 4\\.45", "-0\\.5",
   "0\\.5 standard deviations", "1\u00d7", "\\b[0-9]+/[0-9]+\\b", "next one to two",
   "\\bA[0-9]{1,2}\\b", "2020 to 2022 include COVID-19", "more than 10 points",
   paste0(
-    "(?<![0-9.])[1-4]\\. (Fiscal size and trend|Health spending efficiency|",
-    "Health budget execution|Fiscal space projection)"
+    "(?<![0-9.])[1-4]\\. (Fiscal size and trend|Fiscal and budget space|",
+    "Health spending efficiency|Service delivery inputs)"
   ),
   "5 points or more", "25% or more and 10 points", "gaps under 5 points count as 5", "DTP3",
   "more than 10% of their budget", "over 10% of the household budget",
