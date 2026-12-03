@@ -7,7 +7,7 @@ last chunk of each file checks the numbers printed by the file against the deck.
 | Folder | What the file rebuilds |
 |---|---|
 | `Global decomposition deck/` | What accounted for the change in government health spending per person from 2000 to 2023 in every country with data, and the health budget prescription for 2027 to 2029 (35 slides). |
-| `Country financing brief/` | The country health financing profile (Policymaker version). Choose the country using its three-letter ISO code. The profile has 40 slides when local-currency data are available and 30 otherwise. |
+| `Country financing brief/` | The country health financing profile (Policymaker version). Choose the country using its three-letter ISO code. The profile has 39 slides when local-currency data are available and 29 otherwise. |
 
 Each folder contains everything the R Markdown file needs: the `.Rmd` file, data in `data/` and the Open Sans font
 in `fonts/`. Every path in the code is relative to the folder. The files download nothing when they run.
@@ -64,17 +64,19 @@ slide numbers for a country with local-currency data.
 | Slides | Content |
 |---|---|
 | 1 to 2 | Cover and contents. |
-| 3 to 5 | Bottom line up front, a comparison with regional and income-group medians on 20 indicators, and progress toward the four SDG health targets for 2030. |
-| 6 to 10 | Fiscal size and trend. The slides break down government health spending, examine revenue and the fiscal stance, explain what drove past changes, track the shift from households and donors to government, and show who would pay if external financing fell. |
-| 11 to 15 | Health spending efficiency. The slides cover the main performance gap, financial protection, progress toward universal health coverage, changes in financing and performance, and how budgets fund services through pooling and purchasing. |
-| 16 to 17 | Health budget execution. The slides cover the health workforce and medicines, and spending by health care function. |
-| 18 to 23 | Fiscal space projection. The slides define health budget space, estimate the income elasticity of health spending, show the passive projection and the health priority ladder, and estimate fiscal space and funding needs. |
-| 24 | Annex divider. |
-| 25 to 34 | US dollar copies of ten slides. Where local-currency data are unavailable, we omit the ten copies and each later slide moves up by ten places. |
-| 35 to 40 | Comparisons of four outcomes with health spending, the health-for-spending diagnostic, and the tax revenue threshold. |
+| 3 to 4 | The country at a glance, a comparison with regional and income-group medians on 20 indicators, and progress toward the four SDG health targets for 2030. |
+| 5 to 9 | Fiscal size and trend. The slides break down government health spending, examine revenue and the fiscal stance, explain what drove past changes, track the shift from households and donors to government, and show who would pay if external financing fell. |
+| 10 to 15 | Fiscal and budget space. The slides define health budget space, estimate the income elasticity of health spending, show the passive projection and the health priority ladder, and estimate fiscal space and funding needs. |
+| 16 to 20 | Health spending efficiency. The slides cover the main performance gap, financial hardship, progress toward universal health coverage, changes in financing and performance, and how budgets fund services through pooling and purchasing. |
+| 21 to 22 | Service delivery inputs. The slides cover the health workforce and medicines, and spending by type of care. |
+| 23 | Annex divider. |
+| 24 to 33 | US dollar copies of ten slides. Where local-currency data are unavailable, we omit the ten copies and each later slide moves up by ten places. |
+| 34 to 39 | Comparisons of four outcomes with health spending, the health-for-spending diagnostic, and the tax revenue threshold. |
 
-The table in the contents chunk assigns each slide a number. All other notebook sections use the slide numbers
-from that table.
+The deck's summary slide (bottom line up front) is withheld in the deck, so the notebook does not build it.
+
+The table in the contents chunk assigns each slide a number. The notebook sections follow the deck's order, and all
+other sections take the slide numbers from that table.
 
 ## Run the global decomposition deck
 

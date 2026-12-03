@@ -321,7 +321,8 @@ fmt_money <- function(amount, currency = "local", exact = FALSE) {
 # The deck picks the longest wording of a lead that still fits on two lines, judging width
 # from a table of Open Sans letter widths (em per character). No standard function measures
 # text this way, so we keep the deck's estimate as one short function. Bold letters are 8%
-# wider; bold figures keep the regular width, except on the US$ copy of the budgets-to-services slide.
+# wider; bold figures keep the regular width, except on the US$ copy of the budgets-to-services
+# slide.
 LETTER_EM <- c(
   " " = 0.26, " " = 0.26, "." = 0.263, "," = 0.259, ";" = 0.263, ":" = 0.263,
   "'" = 0.219, "(" = 0.295, ")" = 0.295, "-" = 0.322, "%" = 0.827, "+" = 0.572,
@@ -2005,7 +2006,7 @@ The following sections bring together the fiscal context, changes in public spen
 
 The profile covers `r NAME`, with its World Bank income group, region, and the latest reference year up to 2023 for which the four major health financing shares are sufficiently complete. These comprise government, out-of-pocket, other domestic private, and external financing. Shares must fall between zero and 100% and sum to approximately 100% (within three percentage points); small negative private residuals between -0.5 and zero are treated as zero.
 
-```{r slide-01-cover}
+```{r slide-cover}
 # The reference year: the latest year with all four shares of current health spending
 # published (government, out of pocket, other domestic private, external), none negative or
 # above 100, and together within 3 points of 100
@@ -2059,7 +2060,7 @@ The contents slide lists each question and its slide number under four topics. T
 
 We list the slides in deck order and use the table to assign slide numbers and resolve cross-references throughout the notebook.
 
-```{r slide-02-contents}
+```{r slide-contents}
 # The deck's rows after the cover and the contents, in the deck's order. The US$ copies are
 # rows of their own (key "<slide>-usd"); a country without local-currency data has no copy,
 # because its main slides are already in US$.
@@ -2478,7 +2479,7 @@ ordinal <- function(n) {
 
 We compare the country with regional and income-group medians on twenty indicators before examining the individual topics. The four panels cover health outcomes and service coverage, financial protection, health financing and the macro-fiscal setting. For each indicator, we take the country's latest observation at or before 2023 and calculate both medians for the same year. We include the country in both groups and report a median only when at least eight countries provide data and account for at least 70% of the group. If the region has fewer than eight countries, we use the WHO region. We mark a value green when the country met or surpassed the median, yellow when the country falls short by up to 10% of the median and red when the country falls short by more. For the trend, we calculate compound annual change over about ten years, using real amounts for per-person measures and percentage points per year for the fiscal balance. The lead counts the indicators that met or surpassed the median and names the two largest differences. We scale each difference by the income group's interquartile range so we can rank differences across indicators with different units.
 
-```{r slide-04-at-a-glance}
+```{r slide-p01-at-a-glance}
 # The twenty indicators. src is the data frame we read the series from; dir is +1 when higher is
 # better; dec the decimals printed; real the constant-price series behind the trend; survey a
 # measure taken from household surveys; chg "pp" a trend in points a year; floor the smallest
@@ -2750,7 +2751,8 @@ variants <- c(
   paste0(SENT_CAP, " met or surpassed ", c(by_income, by_region)[1], gaps_text, "."),
   paste0(SENT_CAP, " met or surpassed ", both, ".")
 )
-# the at-a-glance slide measures the escaped country name, in which an apostrophe takes five characters (&#39;)
+# the at-a-glance slide measures the escaped country name, in which an apostrophe takes five
+# characters (&#39;)
 lead <- Find(function(text) lead_fits(gsub("'", "&#39;", text)), variants)
 if (is.null(lead)) {
   lead <- paste0(SENT_CAP, " met or surpassed ", c(by_income, by_region)[1], ".")
@@ -2791,7 +2793,7 @@ show_values(SLOT[["p01"]])
 
 We assess the country's distance from four health targets for 2030 and whether recent progress is fast enough to reach each target. The global benchmark for maternal mortality is below 70 per 100,000 live births. The targets for under-five and neonatal mortality are at most 25 and 12 per 1,000 live births, respectively. The target for premature mortality from noncommunicable diseases is a reduction of one-third from the 2015 level. For each target, we take the latest observation at or before 2023 and calculate the compound annual change since the SDG baseline in 2015. We also calculate the annual change needed from the latest observation to reach the target in 2030. We classify a target as met if the latest value is at or below the target, on track if the indicator is falling at least as fast as required, and off track otherwise. The lead identifies the target that would be furthest from its goal in 2030 if the recent pace continued. We use the dashed line solely to illustrate what continuing at the recent pace would imply.
 
-```{r slide-05-sdg-targets}
+```{r slide-o05-sdg-targets}
 # the four targets in SDG order, with the words the card uses
 SDG_ROWS <- tibble::tribble(
   ~id, ~name, ~unit, ~dec, ~pct, ~noun,
@@ -3049,7 +3051,7 @@ if (nrow(sdg_lines) > 0) {
 
 In `r if (Q09$ready) Q09$year else "its latest complete year"`, government health spending per person is decomposed into GDP per person, government revenue as a share of GDP, expenditure relative to revenue, and health’s share of total government expenditure. Each component is benchmarked against the contemporaneous `r ADJ` group median. Country expenditure levels are expressed in `r CUR_NAME` at 2023 prices, while cross-country monetary comparisons use PPP international dollars. The fiscal ratios are comparable without currency conversion. Numerical precision is adjusted, where necessary, to ensure that the displayed components reproduce the overall spending identity. A fiscal stance greater than one indicates that government spending exceeds revenue, with the difference financed through net borrowing. A step below the median marks an accounting gap, not a recommended target or predicted policy outcome. The fiscal stance appears as a percentage of revenue, and the PPP and market-rate ratios appear as a percentage of the median.
 
-```{r slide-06-decomposition}
+```{r slide-q09-decomposition}
 # We build the decomposition slide in local currency at 2023 prices, and the same slide in US$
 # for annex A1. A country without a 2023 rate has the slide in US$ and no annex copy.
 STEP_NAME <- c(
@@ -3088,8 +3090,8 @@ for (version in versions) {
 
   # The printed operands must multiply to the printed result, as on the deck. The steps print at
   # the significant-digit rule (pct_txt with two decimals as the upper bound), the fiscal stance
-  # as a percentage of revenue like the others. GDP per person enters as printed: three significant figures from a
-  # million in words and from 1,000 otherwise (in US$ to the unit).
+  # as a percentage of revenue like the others. GDP per person enters as printed: three significant
+  # figures from a million in words and from 1,000 otherwise (in US$ to the unit).
   word_unit <- case_when(
     !lcu ~ 1,
     abs(gdp) >= 1e12 ~ 1e12,
@@ -3250,8 +3252,12 @@ for (version in versions) {
     wordings <- c(
       if (Q09$split && !is.null(stance_part)) {
         c(
-          paste0(start, fiscal_part(adj_median), " and ", health_part("median "), "; ", stance_part, "."),
-          paste0(start, fiscal_part("median "), " and ", health_part("median "), "; ", stance_part, ".")
+          paste0(
+            start, fiscal_part(adj_median), " and ", health_part("median "), "; ", stance_part, "."
+          ),
+          paste0(
+            start, fiscal_part("median "), " and ", health_part("median "), "; ", stance_part, "."
+          )
         )
       },
       paste0(start, fiscal_part(adj_median), " and ", health_part("median "), "."),
@@ -3290,8 +3296,8 @@ for (version in versions) {
     }
     stance <- steps[steps$step == "stance", ]
     if (Q09$split && nrow(stance) == 1 && is.finite(stance$value)) {
-      if (stance$value > 1 && is.finite(stance$cf) && is.finite(stance$median) &&
-        stance$cf < Q09$ghe) {
+      stance_is_deficit <- stance$value > 1 && is.finite(stance$cf) && is.finite(stance$median)
+      if (stance_is_deficit && stance$cf < Q09$ghe) {
         out["Fiscal stance"] <- paste0(
           "Spending at ", stance$value_text, " of revenue is a deficit financed by borrowing, not ",
           "a lever. At the median (", stance$median_text, "), government health spending would ",
@@ -3381,7 +3387,7 @@ if (!is.null(SLIDE3$main$plot)) print(SLIDE3$main$plot)
 
 We examine separately the two fiscal ratios that the decomposition slide (slide `r SLOT[["q09"]]`) multiplies. In the left panel, we plot general government revenue as a share of GDP against government spending as a share of revenue for each member of the income group in the decomposition year, zoomed to the 8th to 92nd percentile of the members, and we count the members that fall outside the axes. The dashed lines mark the `r ADJ` medians. We calculate revenue as government spending from WHO plus net lending from the IMF, and exclude countries where the IMF revenue figure differs from the calculated revenue by more than five percentage points of GDP. The upper-left quadrant shows revenue below its median and spending relative to revenue above its median. In the right panel, we rank health's share of government spending for the country, up to five named peers, and the income-group and regional medians. We select the most populous members of the income group in the country's World Bank region. If the region has fewer than four eligible peers, we fill the remaining places with the most populous income-group members elsewhere.
 
-```{r slide-07-revenue-and-spending}
+```{r slide-f01-revenue-and-spending}
 f01_ready <- isTRUE(ID$ready)
 F01_PEERS <- 5 # named peers on the slide
 f01_year <- if (f01_ready) ID$year else NA
@@ -3639,7 +3645,11 @@ if (f01_ready && nrow(f01_points) > 0) {
   if (outside > 0) {
     cat(
       "The plot focuses on the ", ADJ, " group. ", outside, " ",
-      if (outside == 1) "member lies outside the axes and is" else "members lie outside the axes and are",
+      if (outside == 1) {
+        "member lies outside the axes and is"
+      } else {
+        "members lie outside the axes and are"
+      },
       " not shown.\n", sep = ""
     )
   }
@@ -3665,7 +3675,7 @@ if (nrow(f01_rows) > 0) {
 
 Between `r TR$window$y0` and `r TR$window$y1`, changes in `r poss(SHORT)` real government health expenditure per person are decomposed into economic growth, changes in government expenditure relative to GDP, and changes in health’s share of the government budget. Their annual contributions, expressed in log points, sum to the total change. The `r ADJ` group medians provide context for each component but do not necessarily sum to the median total. Comparing the two halves of the period identifies accelerations or slowdowns of at least 1.5 log points per year. Economic growth provides important fiscal context but is not directly controlled by the health ministry. A trend chart of government health spending per person by year opens the slide, with the average annual rate of change in each period.
 
-```{r slide-08-drivers}
+```{r slide-a3-drivers}
 country_change <- TR$dec
 median_change <- TR$median
 out <- c()
@@ -3835,7 +3845,7 @@ if (!is.null(country_change)) {
 
 We track how the sources of current health spending change over time. For each year from 2000 to 2023, we calculate four shares of spending for domestic general government, out of pocket, external and other private. We calculate other private spending as the remainder, with a floor of zero. In two panels, we show the country's own income group, or all four income groups when the country has no income group, as the simple average across its members, beside the country's own series on the same axes. We include a country in a given year only if the government, out-of-pocket and external shares are all available. We plot a year only if at least eight members and at least 70% of the group report. The comparison covers the first and latest years of the country and the group average. The lead reports the changes in the government and out-of-pocket shares between the first and latest years and includes group averages if the sentence fits on two lines.
 
-```{r slide-09-financing-transition}
+```{r slide-p02-financing-transition}
 P02_SOURCES <- c(
   gov = "Government (domestic)", oop = "Out of pocket", ext = "External", oth = "Other private"
 )
@@ -3967,8 +3977,8 @@ if (!is.null(p02_end)) {
   ))
 }
 # the average of the country's group over its own span: government and out-of-pocket shares
-if (p02_two && !is.null(p02_group_start) && !is.null(p02_group_end) &&
-  p02_group_start$year < p02_group_end$year) {
+p02_group_span <- p02_two && !is.null(p02_group_start) && !is.null(p02_group_end)
+if (p02_group_span && p02_group_start$year < p02_group_end$year) {
   p02_says <- c(p02_says, paste0(
     "In ", ADJ, " countries, the average government share ",
     p02_verb(p02_group_start$gov, p02_group_end$gov), " from ", p02_pc(p02_group_start$gov),
@@ -3991,7 +4001,11 @@ for (g in p02_panel_groups) {
   out[paste(g$label, "name")] <- g$label
   out[paste(g$label, "kind")] <- if (g$key == INC) {
     paste0(
-      if (pu_short(ISO, 16) == ISO) "the country's group" else paste(poss(pu_short(ISO, 16)), "group"),
+      if (pu_short(ISO, 16) == ISO) {
+        "the country's group"
+      } else {
+        paste(poss(pu_short(ISO, 16)), "group")
+      },
       if (p02_two) paste0(", average of ", g$N, " countries") else ""
     )
   } else {
@@ -4078,7 +4092,7 @@ We project the sources of current health spending from the decomposition base ye
 
 Two earlier results feed this slide: the passive path of government health spending per person (the fiscal space scenarios) and total current health spending per person at the income elasticity. The chunk below reads both from the objects that those sections build (`PROJ$yearly` and `F03$path`), so the three slides always use the same projection.
 
-```{r slide-10-external-financing}
+```{r slide-f06-external-financing}
 F06_END <- 2030 # the last projection year
 F06_EXT_FALL <- 0.2 # external financing falls by 20% by the last year
 F06_SERIES <- c(
@@ -4855,11 +4869,16 @@ F05_VALUES <- function(lcu, tag = NULL) {
     # plain words for "the ladder asks" (World Bank team, 2 December 2026): the country's own
     # pace, and the pace that the step of +1.5 points in five years needs
     pace <- abs(LA$own_pace)
-    pace_direction <- case_when(LA$own_pace > 0.005 ~ "rose", LA$own_pace < -0.005 ~ "fell", TRUE ~ "held")
+    pace_direction <- case_when(
+      LA$own_pace > 0.005 ~ "rose", LA$own_pace < -0.005 ~ "fell", TRUE ~ "held"
+    )
     own_pace_text <- if (pace_direction == "held") {
       paste0("held steady from ", LA$y0, " to ", LA$y1)
     } else {
-      paste0(pace_direction, " ", num(pace, pct_dec(pace, 2)), " points a year from ", LA$y0, " to ", LA$y1)
+      paste0(
+        pace_direction, " ", num(pace, pct_dec(pace, 2)), " points a year from ", LA$y0, " to ",
+        LA$y1
+      )
     }
     out["Side 1"] <- paste0(
       "Health's share in ", name_own, " ", own_pace_text,
@@ -5687,7 +5706,7 @@ if (!is.null(Q11_MAIN$ordered)) {
 
 We assess health outcomes and financial hardship together using standardized deviations from cross-country spending benchmarks (slides `r SLOT[["q01"]]` and `r SLOT[["q02"]]`). Higher scores indicate better performance on each axis. We classify a score of -0.5 or lower as a gap in the corresponding dimension. The four groups distinguish countries with no gap, with a health gap only, with a hardship gap only, and with gaps in both. We use PPP expenditure in both comparisons. Because the models and reference years may differ, we use the figure to identify relative gaps. We interpret the size of each gap only against its own benchmark.
 
-```{r slide-11-performance-gap}
+```{r slide-a1-performance-gap}
 # The main slide uses the PPP scores, unless the country has a protection score only at
 # market exchange rates
 usd_protection_only <- is.finite(GAP_USD$protection$z) && !is.finite(GAP_PPP$protection$z)
@@ -5876,7 +5895,7 @@ if (nrow(gap_fit$points) > 0) {
 
 Financial hardship from healthcare payments is compared with government health expenditure per person at the time of each country’s most recent survey, using constant 2023 PPP international dollars and the revised 2025 SDG 3.8.2 definition where available. The fitted relationship indicates the hardship typically observed at comparable spending levels. `r if (is.finite(PROT_PPP$country$year)) paste0("For ", SHORT, " the latest survey is from ", PROT_PPP$country$year, ".") else paste0(SHORT, " has no survey of financial hardship in global data.")` Lower hardship relative to the benchmark is favorable, but may also reflect unmet healthcare needs rather than effective financial protection. Income-group medians combine the latest available surveys of member countries and therefore do not necessarily represent the same year.
 
-```{r slide-12-financial-protection}
+```{r slide-q02-financial-hardship}
 # A country with a survey paired at market exchange rates but no 2023 PPP conversion keeps
 # the US$ comparison
 NO_PPP_6 <- LCU_MAIN && !is.finite(PROT_PPP$country$spending) &&
@@ -6114,7 +6133,7 @@ if (!is.null(SLIDE6$main$plot)) print(SLIDE6$main$plot)
 
 We compare the country with countries in its region and income group on two dimensions of universal health coverage (UHC). A higher service coverage index and lower financial hardship indicate better performance. For each country in the regional and income groups, we pair the most recent hardship survey from 2000 through 2023 with the coverage index for the same year. We also connect the country's earlier survey observations from 2000 onward to the latest observation to show how both measures have changed. Diamonds mark the medians of the two measures for each group. We report a median only when at least eight countries provide data and make up at least 70% of the group. The lead counts the comparison countries with higher coverage and lower hardship than the country at its latest observation. The survey years can differ across countries.
 
-```{r slide-13-path-to-uhc}
+```{r slide-p03-path-to-uhc}
 P03_FROM <- 2000 # surveys since 2000, as on the financial hardship slide
 
 # every survey of every country paired with the coverage index of its year
@@ -6339,7 +6358,7 @@ if (nrow(p03_peers) > 0 || nrow(p03_path) > 0) {
 
 Trends for `r SHORT` are assessed against the `r ADJ` group median over the period used for the public spending decomposition. Four indicators are considered: indexed government health expenditure, premature NCD mortality, under-five mortality, and the UHC service coverage index. The comparison identifies current performance relative to peers and whether the respective gaps have narrowed or widened; financial hardship is examined using the first and last available surveys within the period. Health outcomes may respond to financing changes only after a delay, and premature NCD mortality data end in 2021. These descriptive trends cannot establish whether spending changes caused observed health outcomes.
 
-```{r slide-14-direction}
+```{r slide-q03-direction}
 out <- c()
 # Spending growth over the window: government health spending when it splits into its parts,
 # else health spending from all sources
@@ -6447,8 +6466,10 @@ if (nrow(hardship_row) == 1 && hardship_row$verdict != "oneSurvey") {
       " ", hardship_from, hardship_tail
     )
   } else {
-    paste0("Financial hardship from health costs barely changed ", hardship_from, " (slide ",
-      SLOT[["q02"]], ").")
+    paste0(
+      "Financial hardship from health costs barely changed ", hardship_from, " (slide ",
+      SLOT[["q02"]], ")."
+    )
   }
 }
 if (!is.null(FALLBACK_NOTE)) {
@@ -6505,7 +6526,7 @@ ggplot(panel_lines, aes(year, v, colour = who, linetype = who)) +
 
 Government health expenditure per person and five service coverage indicators are expressed relative to the `r ADJ` group median. Expenditure is compared in PPP international dollars for the most recent year with a reportable median; service indicators use the latest available country observations from 2014 to 2023. Values more than 10% below the corresponding peer median are identified as shortfalls. Because coverage indicators are bounded at 100%, their ratios are not directly comparable with unbounded expenditure ratios. Moreover, financing levels alone do not reveal whether funds were released, spent as planned, or translated into service delivery.
 
-```{r slide-15-budgets-to-services}
+```{r slide-bp01-budgets-to-services}
 SVC_LABEL <- c(
   spending = "Government health spending per person",
   uhc = "UHC service coverage index",
@@ -6648,7 +6669,7 @@ if (!is.null(SLIDE8$main$plot)) print(SLIDE8$main$plot)
 
 The composition of `r poss(SHORT)` current health expenditure in `r if (isTRUE(POOL$ready)) POOL$year else "the latest year"` is presented by financing arrangement: compulsory government and insurance schemes, voluntary schemes, and household out-of-pocket payments. Comparisons use the `r ADJ` group median and interquartile range. A higher compulsory financing share generally indicates greater prepayment and risk pooling. External resources are classified by the financing schemes through which they are spent rather than shown as a separate scheme. Provider payment information identifies the principal arrangements for primary, outpatient, and hospital services; associated behavioral incentives are theoretical expectations informed by WHO guidance, not directly observed provider responses.
 
-```{r slide-15-pooling-purchasing}
+```{r slide-bp01-pooling-purchasing}
 # The provider payment sentence: the main methods by level of care, as recorded
 if (!PAY$present) {
   payment <- "How providers are paid is not documented in the sources reviewed."
@@ -7116,7 +7137,7 @@ if (AREA) {
   for (i in seq_len(nrow(FN_PTS))) {
     j <- i
     while (j < nrow(FN_PTS) && FN_PTS$year[j + 1] == FN_PTS$year[j] + 1 &&
-      all(abs(shares_matrix[j + 1, ] - shares_matrix[i, ]) < 0.05)) {
+             all(abs(shares_matrix[j + 1, ] - shares_matrix[i, ]) < 0.05)) {
       j <- j + 1
     }
     if (j - i >= 2 && (is.null(FN_FLAT) || FN_PTS$year[j] - FN_PTS$year[i] > diff(FN_FLAT))) {
@@ -7214,8 +7235,8 @@ if (!PREV$ready && nrow(NEED) == 0) {
     tier_words[3], change, curative_part, "."
   )
   # inside a run of identical splits the answer says that the split shows no trend
-  if (!is.null(PREV$flat) && !is.null(earlier) && earlier$year >= PREV$flat[1] &&
-    last$year <= PREV$flat[2]) {
+  in_flat_run <- !is.null(PREV$flat) && !is.null(earlier)
+  if (in_flat_run && earlier$year >= PREV$flat[1] && last$year <= PREV$flat[2]) {
     out["Lead"] <- paste0(
       "In ", last$year, ", ", tolower(tier_words[1]), " took ", pct1(last$prev), " of ",
       tier_words[3], curative_part, ". The reported split stays the same from ", PREV$flat[1],
@@ -7468,9 +7489,9 @@ knitr::kable(tibble::enframe(
 
 ## Annex A15. Are health outcomes commensurate with health spending?
 
-On slide `r SLOT[["q01"]]`, we compare premature mortality from noncommunicable diseases with health spending per person in PPP international dollars across countries in `r if (isTRUE(HEALTH_PPP$ready)) HEALTH_PPP$cyear else "the benchmark year"`. We fit a curve to estimate the mortality level typical at each spending level. We plot `r SHORT` relative to the curve and compare results with four geographically relevant countries with similar spending. The composite score combines premature mortality from noncommunicable diseases, under-five mortality and maternal mortality. Countries below the curve have lower mortality than the benchmark at their spending level. The comparison describes an association across countries. Estimates of mortality from noncommunicable diseases may rely on statistical modeling where vital registration is incomplete. The US dollar copy in annex slide `r SLOT[["q01_usd"]]` uses the same calculations and appears with the other US dollar copies below.
+On slide `r SLOT[["q01"]]`, we compare premature mortality from noncommunicable diseases with health spending per person in PPP international dollars across countries in `r if (isTRUE(HEALTH_PPP$ready)) HEALTH_PPP$cyear else "the benchmark year"`. We fit a curve to estimate the mortality level typical at each spending level. We plot `r SHORT` relative to the curve and compare results with four geographically relevant countries with similar spending. The composite score combines premature mortality from noncommunicable diseases, under-five mortality and maternal mortality. Countries below the curve have lower mortality than the benchmark at their spending level. The comparison describes an association across countries. Estimates of mortality from noncommunicable diseases may rely on statistical modeling where vital registration is incomplete.`r if (LCU_MAIN) paste0(" The US dollar copy in annex slide ", SLOT[["q01_usd"]], " uses the same calculations and appears with the other US dollar copies below.")`
 
-```{r slide-39-health-for-spending}
+```{r slide-q01-health-for-spending}
 # How each measure is printed: decimals, a % sign, its name in the sentence, its unit and its
 # axis title
 MEASURE_FORMAT <- data.frame(
@@ -7691,9 +7712,9 @@ if (!is.null(SLIDE5$main$plot)) print(SLIDE5$main$plot)
 
 We show the accounting decomposition from Section 6 in current US dollars at market exchange rates. We compare GDP per person and government health expenditure with the income-group medians calculated in US dollars. The monetary comparisons can differ from the comparisons in PPP terms. We use the same fiscal ratios and the same method to identify the principal constraint. We omit the annex copy for countries without national-currency conversion data because the main slide already uses US dollars.
 
-```{r slide-25-annex-a1-decomposition-usd}
-# We built this copy with the decomposition slide, in US$; a country without local currency has no annex
-# copy, because its main slides are already in US$
+```{r slide-q09-annex-usd}
+# We built this copy with the decomposition slide, in US$; a country without local
+# currency has no annex copy, because its main slides are already in US$
 if (!LCU_MAIN) {
   cat("No annex copy: the main slides of", SHORT, "are already in US$.\n")
 }
@@ -7708,9 +7729,9 @@ if (LCU_MAIN && !is.null(SLIDE3$annex$plot)) print(SLIDE3$annex$plot)
 
 We present the projection of slide `r SLOT[["f06"]]` in US dollars at base-year prices, retaining the same shares and paths. We omit the annex copy for countries without national-currency conversion data because the main slide already uses US dollars.
 
-```{r slide-33-annex-a9-external-financing-usd}
-# We built this copy with the external financing slide, in US$; a country without local currency has no annex
-# copy, because its main slides are already in US$
+```{r slide-f06-annex-usd}
+# We built this copy with the external financing slide, in US$; a country without local
+# currency has no annex copy, because its main slides are already in US$
 if (!LCU_MAIN) {
   cat("No annex copy: the main slides of", SHORT, "are already in US$.\n")
 }
@@ -7791,7 +7812,7 @@ if (LCU_MAIN) {
 
 We re-estimate the health outcomes benchmark from annex slide `r SLOT[["q01"]]` using spending in current US dollars at market exchange rates. We use the same reference period and statistical specification. Cross-country differences in price levels and exchange rates can change country positions, the fitted relationship, the gap relative to the benchmark and the closest comparators.
 
-```{r slide-26-annex-a2-health-usd}
+```{r slide-q01-annex-usd}
 # We built this copy with annex A15, in US$; a country without local currency has no
 # annex copy, because its main slides are already in US$
 if (!LCU_MAIN) {
@@ -7808,9 +7829,9 @@ if (LCU_MAIN && !is.null(SLIDE5$annex$plot)) print(SLIDE5$annex$plot)
 
 We compare financial hardship with government health expenditure in constant 2023 US dollars using the surveys and outcome definitions from slide `r SLOT[["q02"]]`. We use the US-dollar spending benchmark to estimate expected hardship and select the comparison countries.
 
-```{r slide-27-annex-a3-protection-usd}
-# We built this copy with the financial hardship slide, in US$; a country without local currency has no annex
-# copy, because its main slides are already in US$
+```{r slide-q02-annex-usd}
+# We built this copy with the financial hardship slide, in US$; a country without local
+# currency has no annex copy, because its main slides are already in US$
 if (!LCU_MAIN) {
   cat("No annex copy: the main slides of", SHORT, "are already in US$.\n")
 }
@@ -7825,9 +7846,9 @@ if (LCU_MAIN && !is.null(SLIDE6$annex$plot)) print(SLIDE6$annex$plot)
 
 We express government health expenditure per person in current US dollars and compare the country with the income-group median on the same basis. We use the service coverage indicators and reference periods from slide `r SLOT[["bp01"]]`.
 
-```{r slide-28-annex-a4-services-usd}
-# We built this copy with the budgets-to-services slide, in US$; a country without local currency has no annex
-# copy, because its main slides are already in US$
+```{r slide-q04-annex-usd}
+# We built this copy with the budgets-to-services slide, in US$; a country without local
+# currency has no annex copy, because its main slides are already in US$
 if (!LCU_MAIN) {
   cat("No annex copy: the main slides of", SHORT, "are already in US$.\n")
 }
@@ -8387,7 +8408,7 @@ for (id in c("maternal", "tb", "stunting", "u5")) {
 
 ### Annex A11. Maternal mortality and health spending
 
-```{r slide-35-annex-a11-maternal}
+```{r slide-o01-annex-maternal}
 # Maternal mortality against health spending per person in PPP (annex A11)
 slide_values[[SLOT[["o01"]]]] <- OC$maternal$values
 show_values(SLOT[["o01"]])
@@ -8396,7 +8417,7 @@ if (!is.null(OC$maternal$plot)) print(OC$maternal$plot)
 
 ### Annex A12. Tuberculosis and health spending
 
-```{r slide-36-annex-a12-tuberculosis}
+```{r slide-o02-annex-tuberculosis}
 # Tuberculosis incidence against health spending per person in PPP (annex A12)
 slide_values[[SLOT[["o02"]]]] <- OC$tb$values
 show_values(SLOT[["o02"]])
@@ -8405,7 +8426,7 @@ if (!is.null(OC$tb$plot)) print(OC$tb$plot)
 
 ### Annex A13. Child stunting and health spending
 
-```{r slide-37-annex-a13-stunting}
+```{r slide-o03-annex-stunting}
 # Child stunting against health spending per person at constant 2023 PPP (annex A13)
 slide_values[[SLOT[["o03"]]]] <- OC$stunting$values
 show_values(SLOT[["o03"]])
@@ -8414,7 +8435,7 @@ if (!is.null(OC$stunting$plot)) print(OC$stunting$plot)
 
 ### Annex A14. Under-five mortality and health spending
 
-```{r slide-38-annex-a14-under-five}
+```{r slide-o04-annex-under-five}
 # Under-five mortality against health spending per person in PPP (annex A14)
 slide_values[[SLOT[["o04"]]]] <- OC$u5$values
 show_values(SLOT[["o04"]])
@@ -8427,7 +8448,7 @@ if (!is.null(OC$u5$plot)) print(OC$u5$plot)
 
 We compare central government tax revenue as a share of GDP with the government share of current health spending across countries. We take tax revenue from the World Development Indicators and use each country's latest year with both measures in the five years to the decomposition base year. A gold line marks the threshold of 15% of GDP identified by Choudhary, Ruch and Skrok (2024). The text beside the chart compares the median government share in countries at or above the threshold with the median in countries below the threshold. The comparison describes an association across countries. If the focus country has no tax revenue data in the five-year window, we note the missing data in the lead and compare the remaining countries. The slide uses shares throughout, so there is no US dollar copy.
 
-```{r slide-40-tax-threshold}
+```{r slide-f02-tax-threshold}
 F02_THRESHOLD <- 15 # tax revenue, % of GDP (Choudhary, Ruch and Skrok, 2024)
 F02_WINDOW <- 5 # years back from the base year in which a country's latest pair is taken
 f02_year <- if (isTRUE(ID$ready)) ID$year else MAX_YEAR
@@ -8628,10 +8649,13 @@ TEMPLATE <- c(
   "\\(0 to 100\\)", "constant 2023", "2023 prices", "2023 PPP", "October 2026", "August 2026",
   "Workforce 2030 \\(2016\\)", "SDG health targets \\(2016\\)",
   "World Population Prospects 2024", "Medicine 2017", "Global health 2050 \\(2024\\)",
-  "Heller \\(2006\\)", "\\(Heller, 2006\\)", "Tandon and Cashin \\(2010\\)", "Barroy and Gupta \\(2020\\)",
+  "Heller \\(2006\\)", "\\(Heller, 2006\\)", "Tandon and Cashin \\(2010\\)",
+  "Barroy and Gupta \\(2020\\)",
   "\\(draft, 2026\\)", "more than 5%", "more than 10%", "\\+1 point", "up 1 point",
   "dashed line = 100%", "25th to 75th percentile", "CC[ A-Z-]* [0-9.]+", "160 times",
-  "\\(elasticity -0\\.13\\)", "10% more health spending per person goes with about 1\\.2% fewer deaths", "age 75", "(?i)scenario [12]", "WHO threshold of 4\\.45", "-0\\.5",
+  "\\(elasticity -0\\.13\\)",
+  "10% more health spending per person goes with about 1\\.2% fewer deaths", "age 75",
+  "(?i)scenario [12]", "WHO threshold of 4\\.45", "-0\\.5",
   "0\\.5 standard deviations", "1\u00d7", "\\b[0-9]+/[0-9]+\\b", "next one to two",
   "\\bA[0-9]{1,2}\\b", "2020 to 2022 include COVID-19", "more than 10 points",
   paste0(
