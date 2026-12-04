@@ -575,6 +575,39 @@ if (has_parts) {
   )
   TR$median_n <- sum(is.finite(changes$total))
 
+  # The budget's part split as on the decomposition slide: revenue (government spending plus
+  # IMF net lending) and the fiscal stance (spending as a share of revenue), at both ends of the
+  # window. We leave a member out in a year when the IMF's own revenue differs from that sum by
+  # more than 5 points of GDP. In log points the two parts add up exactly to the change in
+  # government spending as a share of GDP, so the four parts add up to the total.
+  split_at <- function(y) {
+    fin_wide |>
+      filter(year == y, iso3 %in% INC_MEMBERS) |>
+      select(iso3, gge_gdp) |>
+      inner_join(filter(imf_fiscal, year == y), by = "iso3") |>
+      filter(is.finite(gge_gdp), is.finite(net_lending), gge_gdp > 0, gge_gdp + net_lending > 0) |>
+      filter(!(is.finite(revenue) & abs(gge_gdp + net_lending - revenue) > 5)) |>
+      transmute(iso3, rev = gge_gdp + net_lending, stance = gge_gdp / rev)
+  }
+  span <- window_end - window_start
+  fiscal_change <- split_at(window_start) |>
+    inner_join(split_at(window_end), by = "iso3", suffix = c("0", "1")) |>
+    mutate(
+      rev = 100 * log(rev1 / rev0) / span,
+      stance = 100 * log(stance1 / stance0) / span
+    )
+  own_split <- filter(fiscal_change, iso3 == ISO)
+  # without the split at both ends the slide keeps three parts
+  if (nrow(own_split) == 1) {
+    TR$dec <- c(TR$dec, rev = own_split$rev, stance = own_split$stance)
+    TR$median <- c(
+      TR$median,
+      rev = peer_median(fiscal_change$rev),
+      stance = peer_median(fiscal_change$stance)
+    )
+    TR$split <- TRUE
+  }
+
   # Spending growth in the two halves of the window, for the timing chart. The deck rounds a
   # half year up (JavaScript's Math.round), so we take the ceiling.
   mid <- window_start + ceiling((window_end - window_start) / 2)
@@ -3673,7 +3706,7 @@ if (nrow(f01_rows) > 0) {
 
 ## What has driven changes in public health expenditure?
 
-For the period from `r TR$window$y0` through `r TR$window$y1`, we examine what accounted for changes in `r poss(SHORT)` real government health expenditure per person. We break the change down into economic growth, changes in government expenditure relative to GDP, and changes in health's share of the government budget. The annual contributions, measured in log points, sum to the total change. We compare each component with the `r ADJ` group median. The median contributions need not add up to the median total change. We compare the two halves of the period to identify accelerations or slowdowns of at least 1.5 log points per year. Economic growth provides fiscal context, and the health ministry has no direct control over growth. The slide opens with a chart of government health spending per person by year and shows the average annual rate of change in each period.
+From `r TR$window$y0` through `r TR$window$y1`, we examine what accounted for the change in `r poss(SHORT)` real government health spending per person. We compute four contributions to the change: growth in real GDP per person, changes in revenue as a share of GDP, changes in government expenditure relative to revenue (the fiscal stance), and changes in health's share of the government budget. Following the accounting framework, we estimate revenue in the first and last years by adding IMF net lending to government expenditure. If the revenue estimate is missing in either year or differs from IMF-reported revenue by more than five percentage points of GDP in either year, we use three components and keep government expenditure relative to GDP as a single component. The annual contributions sum to the total annual change in log points. We compare each contribution with the corresponding `r ADJ` median. The median contributions need not add up to the median total change. We compare the two halves of the period to identify accelerations or slowdowns of at least 1.5 log points per year. Growth in real GDP per person provides fiscal context, and the health ministry has no direct control over economic growth. The opening chart shows government health spending per person by year and the average annual rate of change in each period.
 
 ```{r slide-a3-drivers}
 country_change <- TR$dec
@@ -3700,23 +3733,68 @@ if (is.null(country_change)) {
   total_direction <- if (country_change[["total"]] >= 0) "rose " else "fell "
   total_text <- num(abs(country_change[["total"]]), 1)
   out["Total, a year"] <- paste0(total_direction, total_text, "% a year")
-  # the three parts in the lead, then every bar with its median
+  # Four parts when the budget's part splits into revenue and the fiscal stance (as on the
+  # decomposition slide), else three
+  split <- isTRUE(TR$split)
+  keys <- if (split) c("income", "rev", "stance", "slice") else c("income", "pie", "slice")
   part <- c(
     income = "the economy",
     pie = "the budget's share of GDP",
-    slice = "health's share of government spending"
+    slice = "health's share of government spending",
+    rev = "revenue as a share of GDP",
+    stance = "spending as a share of revenue"
   )
-  for (k in names(part)) {
-    direction <- if (country_change[[k]] >= 0) "grew" else "fell"
-    change_text <- num(abs(country_change[[k]]), 1, suffix = "%")
-    out[paste("Lead,", part[[k]])] <- paste0(part[[k]], " ", direction, " ", change_text)
+  # the shorter names of the four-part lead, used only when the full names do not fit
+  part_short <- c(
+    income = "GDP per person",
+    rev = "revenue's share of GDP",
+    stance = "spending relative to revenue",
+    slice = "health's share"
+  )
+  # Each part in the lead: its name and "grew" or "fell" with the size, or (the last four-part
+  # wording) its name and the signed change. The bold marks serve the width estimate.
+  lead_parts <- function(names, signed = FALSE) {
+    vapply(keys, function(k) {
+      if (signed) {
+        paste0(names[[k]], " <b>", num(country_change[[k]], 1, suffix = "%", plus = TRUE), "</b>")
+      } else {
+        direction <- if (country_change[[k]] >= 0) "grew" else "fell"
+        paste0(names[[k]], " ", direction, " <b>", num(abs(country_change[[k]]), 1), "%</b>")
+      }
+    }, "")
+  }
+  lead_tail <- function(parts) {
+    paste0(
+      "real government health spending per person ", total_direction, "<b>", total_text,
+      "% a year</b>: ", knitr::combine_words(parts, oxford_comma = FALSE), " a year."
+    )
+  }
+  # The wordings in the deck's order; the first that fits two lines is printed. The first names
+  # the country, whose escaped apostrophe (&#39;) the deck measures as five characters.
+  start <- paste0("From ", window_start, " to ", window_end, ", ")
+  wording_parts <- list(lead_parts(part), lead_parts(part))
+  if (split) {
+    wording_parts <- c(wording_parts, list(lead_parts(part_short), lead_parts(part_short, TRUE)))
+  }
+  wordings <- vapply(seq_along(wording_parts), function(i) {
+    name <- if (i == 1) paste0(gsub("'", "&#39;", poss(SHORT_NAME)), " ") else ""
+    paste0(start, name, lead_tail(wording_parts[[i]]))
+  }, "")
+  chosen <- Find(function(i) lead_fits_two(wordings[i]), seq_along(wordings)) %||%
+    length(wordings)
+  # every part of the chosen lead, without the bold marks
+  lead_names <- if (chosen <= 2) part else part_short
+  for (k in keys) {
+    out[paste("Lead,", lead_names[[k]])] <- gsub("<[^>]+>", "", wording_parts[[chosen]][[k]])
   }
   bar <- c(
     income = "economy",
+    rev = "revenue mobilization",
+    stance = "fiscal stance",
     pie = "government budget",
     slice = "health priority",
     total = "government health spending"
-  )
+  )[c(keys, "total")]
   for (k in names(bar)) {
     out[paste("Bar,", bar[[k]])] <- num(country_change[[k]], 1, suffix = "%", plus = TRUE)
     if (is.finite(median_change[[k]])) {
@@ -3726,7 +3804,7 @@ if (is.null(country_change)) {
   out["Median countries"] <- paste0("median (", TR$median_n, " countries)")
 
   # the part furthest from its median
-  gaps <- country_change[names(part)] - median_change[names(part)]
+  gaps <- country_change[keys] - median_change[keys]
   if (any(is.finite(gaps))) {
     k <- names(gaps)[which.max(abs(gaps))]
     out["Largest gap from the median"] <- paste0(
@@ -3803,10 +3881,12 @@ if (!is.null(country_change)) {
 if (!is.null(country_change)) {
   rows <- c(
     income = "Economy\nGDP per person",
+    rev = "Revenue mobilization\n% of GDP",
+    stance = "Fiscal stance\nSpending, % of revenue",
     pie = "Government budget\n% of GDP",
     slice = "Health priority\n% of government budget",
     total = "Government health\nspending per person"
-  )
+  )[c(keys, "total")]
   median_label <- paste(ADJ_CAP, "median")
   bars <- rbind(
     data.frame(part = rows, who = SHORT, v = country_change[names(rows)]),
@@ -3831,7 +3911,9 @@ if (!is.null(country_change)) {
     scale_x_continuous(expand = expansion(mult = 0.18)) +
     labs(
       title = paste0("Average change, % a year, ", window_start, " to ", window_end),
-      subtitle = "Log points; the three parts add up to the total",
+      subtitle = paste0(
+        "Log points; the ", if (split) "four" else "three", " parts add up to the total"
+      ),
       x = "Average change, % a year",
       y = NULL
     ) +
